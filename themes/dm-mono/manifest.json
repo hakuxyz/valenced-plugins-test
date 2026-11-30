@@ -1,0 +1,22 @@
+{
+	"format": 1,
+	"id": "hakuxyz.dm-mono-font",
+	"name": "DM Mono",
+	"description": "DM Mono font pack for Valenced.",
+	"author": "hakuxyz",
+	"version": "1.0.0",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		},
+		"valenced.api.themes": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js"
+	}
+}
