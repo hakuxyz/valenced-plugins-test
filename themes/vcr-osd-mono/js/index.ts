@@ -20,15 +20,27 @@ interface ThemesApi {
 
 const Font = 'assets/fonts/VCR_OSD_MONO_1.001.ttf'
 
-const normal: FontVariant[] = [
-	{ path: Font, weight: 400 },
-	{ path: Font, weight: 400, italic: true },
+const variants = (weight: number): FontVariant[] => [
+	{ path: Font, weight },
+	{ path: Font, weight, italic: true },
 ]
 
-const bold: FontVariant[] = [
-	{ path: Font, weight: 700 },
-	{ path: Font, weight: 700, italic: true },
-]
+const families: Record<string, FontVariant[]> = {}
+for (const [style, weight] of Object.entries({
+	Normal: 400,
+	Medium: 500,
+	Semibold: 600,
+	Bold: 700,
+	ExtraBold: 800,
+})) {
+	families[`ggsans-${style}`] = variants(weight)
+	families[`NotoSans-${style}`] = variants(weight)
+}
+families['ggmono-Normal'] = variants(400)
+families['ggmono-Bold'] = variants(700)
+families['SourceCodePro'] = variants(400)
+families['SourceCodePro-Normal'] = variants(400)
+families['SourceCodePro-Bold'] = variants(700)
 
 export default plugin({
 	preInit(api) {
@@ -41,14 +53,8 @@ export default plugin({
 		})
 		themes.registerFontPack('vcr-osd-mono', 'vcr-osd-mono', {
 			name: 'VCR OSD Mono',
-			description: 'Replaces Discord monospace fonts with VCR OSD Mono',
-			families: {
-				'ggmono-Normal': normal,
-				'ggmono-Bold': bold,
-				'SourceCodePro': normal,
-				'SourceCodePro-Normal': normal,
-				'SourceCodePro-Bold': bold,
-			},
+			description: 'Replaces Discord fonts with VCR OSD Mono',
+			families,
 		})
 	},
 })
