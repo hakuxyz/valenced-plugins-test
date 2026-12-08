@@ -23,6 +23,9 @@
         "zustand": "^5.0.15",
       },
     },
+    "themes/chilanka": {
+      "name": "@hakuxyz/valenced-chilanka-font",
+    },
     "themes/dm-mono": {
       "name": "@hakuxyz/valenced-dm-mono-font",
     },
@@ -197,6 +200,8 @@
     "@biomejs/cli-win32-arm64": ["@biomejs/cli-win32-arm64@2.6.9", "", { "os": "win32", "cpu": "arm64" }, "sha512-4yvNG4nQGJsJA/PTVAt8IBFXvY6hXk4UdjtPlTf4QTMIjH7ysOwBew78bKThkRv1eyRwH2mGLIk4lAZp8tfAdw=="],
 
     "@biomejs/cli-win32-x64": ["@biomejs/cli-win32-x64@2.6.9", "", { "os": "win32", "cpu": "x64" }, "sha512-mwarNc4GEg5JknsRaJDyJDFr4kICD7snsGM8yYFOoIHimSU1ekWNbcZ44QDa6/30fUZC9077wbBpXE8fp03aug=="],
+
+    "@hakuxyz/valenced-chilanka-font": ["@hakuxyz/valenced-chilanka-font@workspace:themes/chilanka"],
 
     "@hakuxyz/valenced-dm-mono-font": ["@hakuxyz/valenced-dm-mono-font@workspace:themes/dm-mono"],
 
