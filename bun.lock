@@ -35,6 +35,9 @@
     "themes/my-cat": {
       "name": "@hakuxyz/valenced-my-cat-font",
     },
+    "themes/tutou": {
+      "name": "@hakuxyz/valenced-tutou-font",
+    },
     "themes/vcr-osd-mono": {
       "name": "@hakuxyz/valenced-vcr-osd-mono-font",
     },
@@ -211,6 +214,8 @@
     "@hakuxyz/valenced-my-diary-font": ["@hakuxyz/valenced-my-diary-font@workspace:themes/fonts"],
 
     "@hakuxyz/valenced-my-cat-font": ["@hakuxyz/valenced-my-cat-font@workspace:themes/my-cat"],
+
+    "@hakuxyz/valenced-tutou-font": ["@hakuxyz/valenced-tutou-font@workspace:themes/tutou"],
 
     "@hakuxyz/valenced-vcr-osd-mono-font": ["@hakuxyz/valenced-vcr-osd-mono-font@workspace:themes/vcr-osd-mono"],
 
