@@ -17,7 +17,7 @@ export interface PlatformSetting {
 	domain: string
 }
 
-/** A user-added link rule: links on `source` get rewritten to `domain`. */
+// a link rule someone added themselves in settings
 export interface CustomPlatform {
 	id: string
 	label: string
@@ -199,13 +199,13 @@ export function normalizeReplacement(
 	return { origin: parsed.origin, prefix, host }
 }
 
-/** Host a custom link rewrites from, taken from a bare domain or a full URL. */
+// gets the domain out of whatever was typed (bare domain or full link)
 export function parseSourceHost(raw: string | undefined): string | undefined {
 	const host = normalizeReplacement(raw, '')?.host
 	return host?.includes('.') ? host : undefined
 }
 
-/** Validates the add-link form's fields into a new custom platform entry. */
+// turns the form fields into an entry, undefined if anything's off
 export function makeCustomPlatform(
 	id: string,
 	label: string,
