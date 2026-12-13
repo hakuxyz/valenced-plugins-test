@@ -26,11 +26,13 @@ const { Button, TableRow, TableRowGroup, TableSwitchRow, Text, TextInput } =
 type Props = ComponentProps<PluginSettingsComponent<{ jsonStorage: Settings }>>
 
 function lookupIcon(...names: [string, ...string[]]) {
-	try {
-		return lookupGeneratedIconComponent(...names)
-	} catch {
-		return undefined
+	for (const name of names) {
+		try {
+			const icon = lookupGeneratedIconComponent(name)
+			if (icon) return icon
+		} catch {}
 	}
+	return undefined
 }
 
 export default function SettingsComponent({
@@ -43,8 +45,18 @@ export default function SettingsComponent({
 	const [source, setSource] = useState('')
 	const [fixDomain, setFixDomain] = useState('')
 
-	const ChevronDownIcon = lookupIcon('ChevronDownIcon', 'ArrowChevronDownIcon')
-	const ChevronUpIcon = lookupIcon('ChevronUpIcon', 'ArrowChevronUpIcon')
+	const ChevronDownIcon = lookupIcon(
+		'ChevronDownIcon',
+		'ArrowChevronDownIcon',
+		'CaretDownIcon',
+		'ArrowDownIcon',
+	)
+	const ChevronUpIcon = lookupIcon(
+		'ChevronUpIcon',
+		'ArrowChevronUpIcon',
+		'CaretUpIcon',
+		'ArrowUpIcon',
+	)
 
 	const update = (patch: Partial<Settings>) => {
 		storage.set(patch)
@@ -105,8 +117,16 @@ export default function SettingsComponent({
 			<TableRow
 				label={label}
 				subLabel={open ? undefined : collapsedSubLabel}
-				trailing={ChevronIcon ? <ChevronIcon size="md" /> : undefined}
-				arrow={!ChevronIcon}
+				// down when folded, up when open; plain v/^ if the icon's not there
+				trailing={
+					ChevronIcon ? (
+						<ChevronIcon size="md" />
+					) : (
+						<Text variant="text-md/normal" color="text-muted">
+							{open ? '^' : 'v'}
+						</Text>
+					)
+				}
 				onPress={() => toggleCollapsed(key)}
 			/>
 		)
