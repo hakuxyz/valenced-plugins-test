@@ -3,8 +3,8 @@
 	"id": "hakuxyz.no-top-emojis",
 	"name": "No Top Emojis",
 	"description": "Hide the Top Emojis in Server category so favorites stay first in the emoji picker.",
-	"author": "hakuxyz (https://github.com/hakuxyz \"GitHub\")",
-	"version": "1.0.4",
+	"author": "hakuxyz <288539929670189058> (https://github.com/hakuxyz \"GitHub\")",
+	"version": "1.0.5",
 	"icon": "FireIcon",
 	"dependencies": {
 		"valenced.api": {

@@ -3,8 +3,8 @@
 	"id": "hakuxyz.freeze-gif-picker",
 	"name": "Freeze GIF Picker",
 	"description": "Stop GIFs from playing in the GIF picker.",
-	"author": "hakuxyz (https://github.com/hakuxyz \"GitHub\")",
-	"version": "1.11.0",
+	"author": "hakuxyz <288539929670189058> (https://github.com/hakuxyz \"GitHub\")",
+	"version": "1.11.1",
 	"icon": "GifIcon",
 	"dependencies": {
 		"valenced.api": {

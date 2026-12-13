@@ -3,8 +3,8 @@
 	"id": "hakuxyz.themes",
 	"name": "Themes",
 	"description": "Selectable emoji packs for every supported Unicode emoji.",
-	"author": "hakuxyz (https://github.com/hakuxyz \"GitHub\")",
-	"version": "1.0.6",
+	"author": "hakuxyz <288539929670189058> (https://github.com/hakuxyz \"GitHub\")",
+	"version": "1.0.7",
 	"icon": "PaintPaletteIcon",
 	"dependencies": {
 		"valenced.api": {

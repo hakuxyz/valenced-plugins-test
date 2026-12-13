@@ -3,8 +3,8 @@
 	"id": "hakuxyz.reaction-logger",
 	"name": "Reaction Logger",
 	"description": "Keep deleted reactions visible and highlight them in red.",
-	"author": "hakuxyz (https://github.com/hakuxyz \"GitHub\")",
-	"version": "1.0.20-debug",
+	"author": "hakuxyz <288539929670189058> (https://github.com/hakuxyz \"GitHub\")",
+	"version": "1.0.21-debug",
 	"icon": "ReactionIcon",
 	"dependencies": {
 		"valenced.api": {
