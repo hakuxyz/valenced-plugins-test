@@ -1,4 +1,10 @@
-import { DefaultSettings, mergeSettings, rewriteContent } from './shared'
+import {
+	DefaultSettings,
+	makeCustomPlatform,
+	mergeSettings,
+	parseSourceHost,
+	rewriteContent,
+} from './shared'
 import type { Settings } from './shared'
 
 const settings: Settings = { ...DefaultSettings }
@@ -87,4 +93,96 @@ check(
 	'plain text untouched',
 	rewriteContent('no links here', settings),
 	'no links here',
+)
+
+const customEntry = {
+	id: 'example',
+	label: 'Example',
+	source: 'example.com',
+	defaultDomain: 'fixexample.com',
+	domain: 'fixexample.com',
+	enabled: true,
+}
+
+check(
+	'custom platform rewrites and keeps query',
+	rewriteContent('https://example.com/post/1?x=1', {
+		...settings,
+		custom: [customEntry],
+	}),
+	'https://fixexample.com/post/1?x=1',
+)
+
+check(
+	'custom platform rewrites subdomains',
+	rewriteContent('https://www.example.com/post/2', {
+		...settings,
+		custom: [customEntry],
+	}),
+	'https://fixexample.com/post/2',
+)
+
+check(
+	'custom platform untouched when disabled',
+	rewriteContent('https://example.com/post/3', {
+		...settings,
+		custom: [{ ...customEntry, enabled: false }],
+	}),
+	'https://example.com/post/3',
+)
+
+check(
+	'custom fixed link untouched',
+	rewriteContent('https://fixexample.com/post/4', {
+		...settings,
+		custom: [customEntry],
+	}),
+	'https://fixexample.com/post/4',
+)
+
+check(
+	'custom platform works without built-ins',
+	rewriteContent('https://example.com/post/5', {
+		...settings,
+		enabled: true,
+		platforms: Object.fromEntries(
+			Object.entries(settings.platforms).map(([key, value]) => [
+				key,
+				{ ...value, enabled: false },
+			]),
+		) as Settings['platforms'],
+		custom: [customEntry],
+	}),
+	'https://fixexample.com/post/5',
+)
+
+check(
+	'mergeSettings keeps valid custom, drops invalid',
+	[
+		mergeSettings({ ...DefaultSettings, custom: [customEntry] }).custom.length,
+		mergeSettings({
+			...DefaultSettings,
+			custom: [{ ...customEntry, source: 'localhost' }],
+		}).custom.length,
+	].join(','),
+	'1,0',
+)
+
+check(
+	'parseSourceHost takes host from URL, rejects bare word',
+	[
+		parseSourceHost('https://www.Example.com/foo') ?? 'none',
+		parseSourceHost('example') ?? 'none',
+	].join(','),
+	'www.example.com,none',
+)
+
+check(
+	'makeCustomPlatform validates fields',
+	[
+		makeCustomPlatform('id1', ' Example ', 'example.com', 'fixexample.com')
+			?.source ?? 'none',
+		makeCustomPlatform('id2', '', 'example.com', 'fixexample.com') ?? 'none',
+	].join(','),
+	'example.com,none',
 )

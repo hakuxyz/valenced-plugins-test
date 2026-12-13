@@ -17,10 +17,21 @@ export interface PlatformSetting {
 	domain: string
 }
 
+/** A user-added link rule: links on `source` get rewritten to `domain`. */
+export interface CustomPlatform {
+	id: string
+	label: string
+	source: string
+	defaultDomain: string
+	domain: string
+	enabled: boolean
+}
+
 export interface Settings {
 	enabled: boolean
 	rewriteEdits: boolean
 	platforms: Record<PlatformKey, PlatformSetting>
+	custom: CustomPlatform[]
 }
 
 export interface PlatformInfo {
@@ -109,6 +120,7 @@ export const DefaultSettings: Settings = {
 		pixiv: setting(false, 'phixiv.net'),
 		deviantart: setting(true, 'fixdeviantart.com'),
 	},
+	custom: [],
 }
 
 export function mergeSettings(value?: Partial<Settings> | null): Settings {
@@ -125,7 +137,24 @@ export function mergeSettings(value?: Partial<Settings> | null): Settings {
 			platforms[key].domain = DefaultSettings.platforms.instagram.domain
 	}
 
-	return { ...DefaultSettings, ...saved, platforms }
+	const custom: CustomPlatform[] = []
+	for (const entry of saved.custom ?? []) {
+		const label = entry?.label?.trim() ?? ''
+		const source = parseSourceHost(entry?.source)
+		const domain = entry?.domain ?? ''
+		const fallback = entry?.defaultDomain?.trim() ? entry.defaultDomain : domain
+		if (!label || !source || !normalizeReplacement(domain, fallback)) continue
+		custom.push({
+			id: entry.id?.trim() ? entry.id : `${source}-${label}`,
+			label,
+			source,
+			defaultDomain: fallback.trim(),
+			domain,
+			enabled: entry.enabled !== false,
+		})
+	}
+
+	return { ...DefaultSettings, ...saved, platforms, custom }
 }
 
 export interface Replacement {
@@ -168,6 +197,34 @@ export function normalizeReplacement(
 	if (prefix.includes('..') || prefix.includes('//')) return undefined
 
 	return { origin: parsed.origin, prefix, host }
+}
+
+/** Host a custom link rewrites from, taken from a bare domain or a full URL. */
+export function parseSourceHost(raw: string | undefined): string | undefined {
+	const host = normalizeReplacement(raw, '')?.host
+	return host?.includes('.') ? host : undefined
+}
+
+/** Validates the add-link form's fields into a new custom platform entry. */
+export function makeCustomPlatform(
+	id: string,
+	label: string,
+	source: string,
+	domain: string,
+): CustomPlatform | undefined {
+	const name = label.trim()
+	const host = parseSourceHost(source)
+	const fix = domain.trim()
+	if (!id.trim() || !name || !host || !normalizeReplacement(fix, ''))
+		return undefined
+	return {
+		id: id.trim(),
+		label: name,
+		source: host,
+		defaultDomain: fix,
+		domain: fix,
+		enabled: true,
+	}
 }
 
 function isHost(host: string, exact: string): boolean {
@@ -215,7 +272,19 @@ export function rewriteContent(content: string, settings: Settings): string {
 	if (!settings.enabled || !content.includes('://')) return content
 
 	const active = PLATFORM_KEYS.filter(key => settings.platforms[key]?.enabled)
-	if (active.length === 0) return content
+
+	const activeCustoms = (settings.custom ?? []).flatMap(entry => {
+		if (!entry.enabled) return []
+		const source = parseSourceHost(entry.source)
+		const replacement = normalizeReplacement(entry.domain, entry.defaultDomain)
+		return source && replacement ? [{ source, replacement }] : []
+	})
+	const customFixHosts = new Set<string>()
+	for (const entry of settings.custom ?? [])
+		for (const raw of [entry.domain, entry.defaultDomain]) {
+			const replacement = normalizeReplacement(raw, '')
+			if (replacement) customFixHosts.add(replacement.host)
+		}
 
 	const replacements = new Map<PlatformKey, Replacement>()
 	const fixedHosts = new Map<string, PlatformKey>()
@@ -239,7 +308,7 @@ export function rewriteContent(content: string, settings: Settings): string {
 	// Community fixer we never rewrite, only clean.
 	fixedHosts.set('vxtwitter.com', 'twitter')
 
-	if (replacements.size === 0) return content
+	if (replacements.size === 0 && activeCustoms.length === 0) return content
 
 	const cleaned = (url: URL, suffix: string): string => {
 		url.search = ''
@@ -272,14 +341,20 @@ export function rewriteContent(content: string, settings: Settings): string {
 				? cleaned(url, suffix)
 				: match
 		}
+		if (customFixHosts.has(host)) return match
 
 		const platform = active.find(key => matchesPlatform(host, key))
-		if (!platform) return match
+		const custom = platform
+			? undefined
+			: activeCustoms.find(entry => isHost(host, entry.source))
+		if (!platform && !custom) return match
 
-		const replacement = replacements.get(platform)
+		const replacement = platform
+			? replacements.get(platform)
+			: custom?.replacement
 		if (!replacement) return match
 
-		const strip = STRIP_QUERY.has(platform)
+		const strip = platform ? STRIP_QUERY.has(platform) : false
 		let origin = replacement.origin
 		let targetHost = replacement.host
 
