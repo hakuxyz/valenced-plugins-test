@@ -1,3 +1,5 @@
+import { solarIcons } from './icons'
+
 interface ThemeColors {
 	semantic?: Partial<Record<string, Record<string, string>>>
 	raw?: Record<string, string>
@@ -12,6 +14,15 @@ interface ThemesApi {
 			name: string
 			description?: string
 			getColors(): ThemeColors
+		},
+	): void
+	registerIconPack(
+		groupId: string,
+		packId: string,
+		pack: {
+			name: string
+			description?: string
+			icons: Record<string, string>
 		},
 	): void
 }
@@ -233,6 +244,12 @@ export default plugin({
 				semantic: { dark: semantic, darker: semantic, midnight: semantic },
 				raw,
 			}),
+		})
+		// the duotone solar icons the original theme came with
+		themes.registerIconPack('pure-black', 'solarduotone', {
+			name: 'Solar (Duotone)',
+			description: 'Duotone solar icons, picked separately under Icons',
+			icons: solarIcons,
 		})
 	},
 })
