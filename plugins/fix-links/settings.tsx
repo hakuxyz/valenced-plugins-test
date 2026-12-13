@@ -1,6 +1,5 @@
 import Page from '@valenced/components/Page'
 import { Design } from '@valenced/discord/design'
-import { lookupGeneratedIconComponent } from '@valenced/utils/discord'
 import { useState } from 'react'
 import { ScrollView, View } from 'react-native'
 import {
@@ -22,18 +21,9 @@ import type {
 
 const { Button, TableRow, TableRowGroup, TableSwitchRow, Text, TextInput } =
 	Design
+const TableArrow = TableRow.Arrow
 
 type Props = ComponentProps<PluginSettingsComponent<{ jsonStorage: Settings }>>
-
-function lookupIcon(...names: [string, ...string[]]) {
-	for (const name of names) {
-		try {
-			const icon = lookupGeneratedIconComponent(name)
-			if (icon) return icon
-		} catch {}
-	}
-	return undefined
-}
 
 export default function SettingsComponent({
 	api: { jsonStorage: storage },
@@ -44,19 +34,6 @@ export default function SettingsComponent({
 	const [name, setName] = useState('')
 	const [source, setSource] = useState('')
 	const [fixDomain, setFixDomain] = useState('')
-
-	const ChevronDownIcon = lookupIcon(
-		'ChevronDownIcon',
-		'ArrowChevronDownIcon',
-		'CaretDownIcon',
-		'ArrowDownIcon',
-	)
-	const ChevronUpIcon = lookupIcon(
-		'ChevronUpIcon',
-		'ArrowChevronUpIcon',
-		'CaretUpIcon',
-		'ArrowUpIcon',
-	)
 
 	const update = (patch: Partial<Settings>) => {
 		storage.set(patch)
@@ -112,20 +89,19 @@ export default function SettingsComponent({
 		collapsedSubLabel?: string,
 	) => {
 		const open = !collapsed.has(key)
-		const ChevronIcon = open ? ChevronUpIcon : ChevronDownIcon
 		return (
 			<TableRow
 				label={label}
 				subLabel={open ? undefined : collapsedSubLabel}
-				// down when folded, up when open; plain v/^ if the icon's not there
+				// discord's own arrow, turned down when folded and up when open
 				trailing={
-					ChevronIcon ? (
-						<ChevronIcon size="md" />
-					) : (
-						<Text variant="text-md/normal" color="text-muted">
-							{open ? '^' : 'v'}
-						</Text>
-					)
+					<View
+						style={{
+							transform: [{ rotate: open ? '-90deg' : '90deg' }],
+						}}
+					>
+						<TableArrow />
+					</View>
 				}
 				onPress={() => toggleCollapsed(key)}
 			/>
