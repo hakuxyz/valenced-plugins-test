@@ -32,6 +32,9 @@
     "themes/fonts": {
       "name": "@hakuxyz/valenced-my-diary-font",
     },
+    "themes/handwriting": {
+      "name": "@hakuxyz/valenced-handwriting-font",
+    },
     "themes/my-cat": {
       "name": "@hakuxyz/valenced-my-cat-font",
     },
@@ -215,6 +218,8 @@
     "@hakuxyz/valenced-dm-mono-font": ["@hakuxyz/valenced-dm-mono-font@workspace:themes/dm-mono"],
 
     "@hakuxyz/valenced-my-diary-font": ["@hakuxyz/valenced-my-diary-font@workspace:themes/fonts"],
+
+    "@hakuxyz/valenced-handwriting-font": ["@hakuxyz/valenced-handwriting-font@workspace:themes/handwriting"],
 
     "@hakuxyz/valenced-my-cat-font": ["@hakuxyz/valenced-my-cat-font@workspace:themes/my-cat"],
 
