@@ -19,6 +19,7 @@ interface ThemesApi {
 }
 
 const Font = 'assets/fonts/md.ttf'
+const Font2 = 'assets/fonts/md-2.ttf'
 
 /** Discord asks for these family names. The style is part of the name. */
 const Weights: Record<string, number> = {
@@ -29,12 +30,15 @@ const Weights: Record<string, number> = {
 	ExtraBold: 800,
 }
 
-const families: Record<string, FontVariant[]> = {}
-for (const [style, weight] of Object.entries(Weights))
-	families[`ggsans-${style}`] = [
-		{ path: Font, weight },
-		{ path: Font, weight, italic: true },
-	]
+function familiesFor(path: string): Record<string, FontVariant[]> {
+	const families: Record<string, FontVariant[]> = {}
+	for (const [style, weight] of Object.entries(Weights))
+		families[`ggsans-${style}`] = [
+			{ path, weight },
+			{ path, weight, italic: true },
+		]
+	return families
+}
 
 export default plugin({
 	preInit(api) {
@@ -48,7 +52,12 @@ export default plugin({
 		themes.registerFontPack('custom', 'my-diary', {
 			name: 'My diary',
 			description: 'Replaces gg sans with My diary',
-			families,
+			families: familiesFor(Font),
+		})
+		themes.registerFontPack('custom', 'my-diary-2', {
+			name: 'My diary 2.0',
+			description: 'Replaces gg sans with My diary 2.0',
+			families: familiesFor(Font2),
 		})
 	},
 })
