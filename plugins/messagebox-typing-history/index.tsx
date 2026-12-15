@@ -1,4 +1,5 @@
 import { ToastActionCreators } from '@valenced/discord/actions'
+import { getModuleWithImportedPath } from '@valenced/discord/utils/modules/finders'
 import { getModules } from '@valenced/modules/finders'
 import { withName, withProps } from '@valenced/modules/finders/filters'
 import { after, before } from '@valenced/patcher'
@@ -17,6 +18,7 @@ import {
 	record,
 	seed,
 	setApplier,
+	setChatInputButton,
 	setReporter,
 	setSettingsGetter,
 	settingsChanged,
@@ -644,6 +646,51 @@ function diagnose(
 	} catch {}
 }
 
+function hasPressExpression(node: any): boolean {
+	return (
+		!!node &&
+		typeof node === 'object' &&
+		!!(node.props as any)?.onPressExpression
+	)
+}
+
+/** Parent of the send button, same spot other plugins add chat buttons to. */
+function findRightActions(root: any): any {
+	return findNode(root, node => {
+		if (!node || typeof node !== 'object') return false
+		const children = node.props?.children
+		if (!Array.isArray(children)) return false
+		return children.some(
+			(child: any) =>
+				hasPressExpression(child) ||
+				(Array.isArray(child?.props?.children) &&
+					child.props.children.some(hasPressExpression)),
+		)
+	})
+}
+
+function insertBeforeRightActions(root: any, pill: any): boolean {
+	try {
+		const target = findRightActions(root)
+		if (!target) return false
+		const children = target.props.children
+		if (children.some((child: any) => child?.type === TypingHistoryPill))
+			return true
+		const at = children.findIndex(
+			(child: any) =>
+				hasPressExpression(child) ||
+				(Array.isArray(child?.props?.children) &&
+					child.props.children.some(hasPressExpression)),
+		)
+		const next = [...children]
+		next.splice(at >= 0 ? at : next.length, 0, pill)
+		target.props.children = next
+		return true
+	} catch {
+		return false
+	}
+}
+
 function decorate(result: any, allowInject: boolean): any {
 	injected = false
 	try {
@@ -780,16 +827,22 @@ function decorate(result: any, allowInject: boolean): any {
 							channelId,
 						})
 						if (settings.placement === 'inline') {
-							// Right after the input, before the trailing buttons.
-							const at = rest.findIndex((child: any) => {
-								const found: any[] = []
-								collectInputs(child, found)
-								return found.length > 0
-							})
-							row.props.children =
-								at >= 0
-									? [...rest.slice(0, at + 1), pill, ...rest.slice(at + 1)]
-									: [...rest, pill]
+							// Same spot button-menu plugins collect from: right
+							// before the send button in the right actions.
+							if (insertBeforeRightActions(result, pill)) {
+								row.props.children = rest
+							} else {
+								// Right after the input, before the trailing buttons.
+								const at = rest.findIndex((child: any) => {
+									const found: any[] = []
+									collectInputs(child, found)
+									return found.length > 0
+								})
+								row.props.children =
+									at >= 0
+										? [...rest.slice(0, at + 1), pill, ...rest.slice(at + 1)]
+										: [...rest, pill]
+							}
 						} else {
 							row.props.children = [...rest, pill]
 						}
@@ -932,6 +985,16 @@ function bootstrap(cleanup: Cleanup, storage: any) {
 	setApplier(applyText)
 	setReporter(diagnose)
 
+	// Optional: native chat bar buttons for the inline placement.
+	// Not a dependency, the pill is the fallback if this never loads.
+	cleanup(
+		getModuleWithImportedPath<any>(
+			'modules/chat_input/native/action_buttons/ChatInputActionButton.tsx',
+			mod => {
+				if (typeof mod?.default === 'function') setChatInputButton(mod.default)
+			},
+		),
+	)
 	cleanup(
 		getModules(
 			withProps('handleTextChanged'),

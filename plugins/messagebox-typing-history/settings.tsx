@@ -54,16 +54,18 @@ export default function SettingsComponent({
 					<TableRadioRow label="Inside the message box" value="inline" />
 				</TableRadioGroup>
 
-				<TableRadioGroup
-					title="Button size"
-					value={settings.size}
-					onChange={size => storage.set({ size })}
-				>
-					<TableRadioRow label="Small" value="small" />
-					<TableRadioRow label="Normal" value="normal" />
-					<TableRadioRow label="Large" value="large" />
-					<TableRadioRow label="Extra large" value="extraLarge" />
-				</TableRadioGroup>
+				{settings.placement === 'above' && (
+					<TableRadioGroup
+						title="Button size"
+						value={settings.size}
+						onChange={size => storage.set({ size })}
+					>
+						<TableRadioRow label="Small" value="small" />
+						<TableRadioRow label="Normal" value="normal" />
+						<TableRadioRow label="Large" value="large" />
+						<TableRadioRow label="Extra large" value="extraLarge" />
+					</TableRadioGroup>
+				)}
 
 				<TableRadioGroup
 					title="Visibility"

@@ -1,5 +1,6 @@
 import { Design } from '@valenced/discord/design'
-import { useSyncExternalStore } from 'react'
+import { lookupGeneratedIconComponent } from '@valenced/utils/discord'
+import { Fragment, useSyncExternalStore } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { pillTop } from './shared'
 import {
@@ -7,6 +8,7 @@ import {
 	canUndo,
 	channelFor,
 	currentSettings,
+	getChatInputButton,
 	lastApplied,
 	redo,
 	report,
@@ -17,6 +19,32 @@ import type { ViewStyle } from 'react-native'
 import type { ButtonPosition, ButtonSize } from './shared'
 
 const { Text } = Design
+
+const UndoIcon = lookupGeneratedIconComponent('UndoIcon')
+const RedoIcon =
+	lookupGeneratedIconComponent('RedoIcon') ??
+	lookupGeneratedIconComponent('Redo')
+
+// Glyph fallback in case Discord has no undo/redo icon component.
+function glyphIcon(label: string) {
+	return function GlyphIcon({ style }: any) {
+		const color = style?.tintColor ?? style?.color
+		return (
+			<Text
+				variant="text-md/semibold"
+				style={[
+					{ fontSize: 20, lineHeight: 24, textAlign: 'center' },
+					color ? { color } : null,
+				]}
+			>
+				{label}
+			</Text>
+		)
+	}
+}
+
+const UndoGlyphIcon = glyphIcon('↶')
+const RedoGlyphIcon = glyphIcon('↷')
 
 interface Props {
 	channelId: string
@@ -104,7 +132,7 @@ function positionStyle(position: ButtonPosition, metrics: Metrics): ViewStyle {
 /** Snapshot is a string so React can compare it by value. */
 function snapshot(channelId: string) {
 	const settings = currentSettings()
-	return `${settings.buttons ? 1 : 0}${settings.gestures ? 1 : 0}${settings.size}${settings.pillVisibility}${settings.position}${settings.placement}${settings.raiseBy}${canUndo(channelId) ? 1 : 0}${canRedo(channelId) ? 1 : 0}`
+	return `${settings.buttons ? 1 : 0}${settings.gestures ? 1 : 0}${settings.size}${settings.pillVisibility}${settings.position}${settings.placement}${settings.raiseBy}${getChatInputButton() ? 1 : 0}${canUndo(channelId) ? 1 : 0}${canRedo(channelId) ? 1 : 0}`
 }
 
 function Button({
@@ -181,6 +209,29 @@ export default function TypingHistoryPill({ channelId }: Props) {
 	}
 
 	const inline = settings.placement === 'inline'
+
+	// Native action buttons, so button-menu plugins can gather them
+	// like any other chat bar button. No dependency: without such a
+	// plugin they simply sit in the message box row.
+	const ActionButton = inline ? getChatInputButton() : undefined
+	if (ActionButton) {
+		return (
+			<Fragment>
+				<ActionButton
+					accessibilityLabel="Undo typing"
+					active={canGoBack}
+					IconComponent={UndoIcon ?? UndoGlyphIcon}
+					onPress={() => run('undo')}
+				/>
+				<ActionButton
+					accessibilityLabel="Redo typing"
+					active={canGoForward}
+					IconComponent={RedoIcon ?? RedoGlyphIcon}
+					onPress={() => run('redo')}
+				/>
+			</Fragment>
+		)
+	}
 
 	return (
 		<View

@@ -115,6 +115,18 @@ export function setApplier(fn: (text: string) => void) {
 	applier = fn
 }
 
+/** Discord's chat input action button, captured when its module loads. */
+let chatInputButton: any
+
+export function setChatInputButton(button: any) {
+	chatInputButton = button
+	notify()
+}
+
+export function getChatInputButton(): any {
+	return chatInputButton
+}
+
 export function subscribe(fn: () => void): () => void {
 	listeners.add(fn)
 	return () => {
