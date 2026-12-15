@@ -104,7 +104,7 @@ function positionStyle(position: ButtonPosition, metrics: Metrics): ViewStyle {
 /** Snapshot is a string so React can compare it by value. */
 function snapshot(channelId: string) {
 	const settings = currentSettings()
-	return `${settings.buttons ? 1 : 0}${settings.gestures ? 1 : 0}${settings.size}${settings.pillVisibility}${settings.position}${settings.raiseBy}${canUndo(channelId) ? 1 : 0}${canRedo(channelId) ? 1 : 0}`
+	return `${settings.buttons ? 1 : 0}${settings.gestures ? 1 : 0}${settings.size}${settings.pillVisibility}${settings.position}${settings.placement}${settings.raiseBy}${canUndo(channelId) ? 1 : 0}${canRedo(channelId) ? 1 : 0}`
 }
 
 function Button({
@@ -180,19 +180,34 @@ export default function TypingHistoryPill({ channelId }: Props) {
 		report(action, channel, ok, ok ? lastApplied() : undefined)
 	}
 
+	const inline = settings.placement === 'inline'
+
 	return (
 		<View
 			style={[
 				styles.pill,
-				positionStyle(settings.position, metrics),
+				// Inline sits in the message box row like a regular button,
+				// so plugins that gather row buttons into a menu can find it.
+				inline
+					? styles.inline
+					: [
+							positionStyle(settings.position, metrics),
+							{
+								top: pillTop(
+									metrics.height,
+									metrics.padV,
+									GAP,
+									settings.raiseBy,
+								),
+							},
+						],
 				{
-					top: pillTop(metrics.height, metrics.padV, GAP, settings.raiseBy),
 					borderRadius: metrics.radius,
 					paddingHorizontal: metrics.padH,
 					paddingVertical: metrics.padV,
 				},
 			]}
-			pointerEvents="box-none"
+			pointerEvents={inline ? 'auto' : 'box-none'}
 		>
 			<Button
 				label="↶"
@@ -223,6 +238,10 @@ const styles = StyleSheet.create({
 		backgroundColor: '#2b2d31',
 		borderWidth: StyleSheet.hairlineWidth,
 		borderColor: '#1e1f22',
+	},
+	inline: {
+		position: 'relative',
+		alignSelf: 'center',
 	},
 	button: {
 		alignItems: 'center',

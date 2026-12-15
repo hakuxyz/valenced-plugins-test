@@ -33,7 +33,7 @@ export default function SettingsComponent({
 				<TableRowGroup title="Behavior">
 					<TableSwitchRow
 						label="Undo and redo buttons"
-						subLabel="Show a small pill with undo and redo buttons above the message box."
+						subLabel="Show a small pill with undo and redo buttons, above or inside the message box."
 						value={settings.buttons}
 						onValueChange={buttons => storage.set({ buttons })}
 					/>
@@ -44,6 +44,15 @@ export default function SettingsComponent({
 						onValueChange={gestures => storage.set({ gestures })}
 					/>
 				</TableRowGroup>
+
+				<TableRadioGroup
+					title="Placement"
+					value={settings.placement}
+					onChange={placement => storage.set({ placement })}
+				>
+					<TableRadioRow label="Above the message box" value="above" />
+					<TableRadioRow label="Inside the message box" value="inline" />
+				</TableRadioGroup>
 
 				<TableRadioGroup
 					title="Button size"
@@ -65,34 +74,40 @@ export default function SettingsComponent({
 					<TableRadioRow label="Only when available" value="whenAvailable" />
 				</TableRadioGroup>
 
-				<TableRadioGroup
-					title="Button position"
-					value={settings.position}
-					onChange={position => storage.set({ position })}
-				>
-					<TableRadioRow label="Right" value="right" />
-					<TableRadioRow label="Center" value="center" />
-					<TableRadioRow label="Left" value="left" />
-				</TableRadioGroup>
+				{settings.placement === 'above' && (
+					<>
+						<TableRadioGroup
+							title="Button position"
+							value={settings.position}
+							onChange={position => storage.set({ position })}
+						>
+							<TableRadioRow label="Right" value="right" />
+							<TableRadioRow label="Center" value="center" />
+							<TableRadioRow label="Left" value="left" />
+						</TableRadioGroup>
 
-				<TableRowGroup title="Height">
-					<TextInput
-						label="Raise above the message box (px)"
-						placeholder="0"
-						value={String(settings.raiseBy)}
-						onChange={value =>
-							storage.set({
-								raiseBy: clampRaise(Number(value.replace(/[^0-9]/g, '')) || 0),
-							})
-						}
-					/>
-					<View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
-						<Text variant="text-xs/normal" style={{ opacity: 0.6 }}>
-							0 sits directly above the message box. Higher values move the
-							buttons further up, up to {RAISE_LIMIT} px.
-						</Text>
-					</View>
-				</TableRowGroup>
+						<TableRowGroup title="Height">
+							<TextInput
+								label="Raise above the message box (px)"
+								placeholder="0"
+								value={String(settings.raiseBy)}
+								onChange={value =>
+									storage.set({
+										raiseBy: clampRaise(
+											Number(value.replace(/[^0-9]/g, '')) || 0,
+										),
+									})
+								}
+							/>
+							<View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
+								<Text variant="text-xs/normal" style={{ opacity: 0.6 }}>
+									0 sits directly above the message box. Higher values move the
+									buttons further up, up to {RAISE_LIMIT} px.
+								</Text>
+							</View>
+						</TableRowGroup>
+					</>
+				)}
 			</Page>
 		</ScrollView>
 	)

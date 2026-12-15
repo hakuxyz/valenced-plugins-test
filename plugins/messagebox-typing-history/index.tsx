@@ -772,15 +772,28 @@ function decorate(result: any, allowInject: boolean): any {
 					const rest = list.filter(
 						(child: any) => child?.type !== TypingHistoryPill,
 					)
-					row.props.children = settings.buttons
-						? [
-								...rest,
-								createElement(TypingHistoryPill, {
-									key: PILL_KEY,
-									channelId,
-								}),
-							]
-						: rest
+					if (!settings.buttons) {
+						row.props.children = rest
+					} else {
+						const pill = createElement(TypingHistoryPill, {
+							key: PILL_KEY,
+							channelId,
+						})
+						if (settings.placement === 'inline') {
+							// Right after the input, before the trailing buttons.
+							const at = rest.findIndex((child: any) => {
+								const found: any[] = []
+								collectInputs(child, found)
+								return found.length > 0
+							})
+							row.props.children =
+								at >= 0
+									? [...rest.slice(0, at + 1), pill, ...rest.slice(at + 1)]
+									: [...rest, pill]
+						} else {
+							row.props.children = [...rest, pill]
+						}
+					}
 					injected = true
 				} catch {}
 			}

@@ -6,6 +6,12 @@ export type ButtonPosition = 'right' | 'center' | 'left'
 /** Valid positions, also used to discard stale stored values. */
 export const ButtonPositions: ButtonPosition[] = ['right', 'center', 'left']
 
+/** Whether the buttons float above the box or sit inside its row. */
+export type ButtonPlacement = 'above' | 'inline'
+
+/** Valid placements, also used to discard stale stored values. */
+export const ButtonPlacements: ButtonPlacement[] = ['above', 'inline']
+
 export interface Settings {
 	/** Show the undo and redo pill next to the message box. */
 	buttons: boolean
@@ -17,6 +23,8 @@ export interface Settings {
 	pillVisibility: PillVisibility
 	/** Horizontal position of the pill relative to the message box. */
 	position: ButtonPosition
+	/** Float above the box, or sit as a regular button inside its row. */
+	placement: ButtonPlacement
 	/** Extra pixels to raise the pill above the message box. */
 	raiseBy: number
 }
@@ -45,5 +53,6 @@ export const DefaultSettings: Settings = {
 	size: 'normal',
 	pillVisibility: 'whenAvailable',
 	position: 'right',
+	placement: 'above',
 	raiseBy: 0,
 }

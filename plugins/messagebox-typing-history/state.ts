@@ -1,5 +1,10 @@
 import { Stores } from '@valenced/discord/flux'
-import { ButtonPositions, clampRaise, DefaultSettings } from './shared'
+import {
+	ButtonPlacements,
+	ButtonPositions,
+	clampRaise,
+	DefaultSettings,
+} from './shared'
 import type { Settings } from './shared'
 
 interface History {
@@ -97,6 +102,8 @@ export function currentSettings(): Settings {
 		}
 		if (!ButtonPositions.includes(merged.position))
 			merged.position = DefaultSettings.position
+		if (!ButtonPlacements.includes(merged.placement))
+			merged.placement = DefaultSettings.placement
 		return merged
 	} catch {
 		return DefaultSettings

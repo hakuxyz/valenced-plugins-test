@@ -4,7 +4,7 @@
 	"name": "Messagebox Typing History",
 	"description": "Undo and redo the text you typed in the message box, with buttons and gestures.",
 	"author": "hakuxyz <288539929670189058> (https://github.com/hakuxyz \"GitHub\")",
-	"version": "1.0.6",
+	"version": "1.0.7",
 	"icon": "UndoIcon",
 	"dependencies": {
 		"valenced.api": {
