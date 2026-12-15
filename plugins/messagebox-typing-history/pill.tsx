@@ -20,10 +20,17 @@ import type { ButtonPosition, ButtonSize } from './shared'
 
 const { Text } = Design
 
-const UndoIcon = lookupGeneratedIconComponent('UndoIcon')
-const RedoIcon =
-	lookupGeneratedIconComponent('RedoIcon') ??
-	lookupGeneratedIconComponent('Redo')
+// Lookup throws for names Discord does not have, so never call it bare.
+function iconComponent(...names: [string, ...string[]]) {
+	try {
+		return lookupGeneratedIconComponent(...names)
+	} catch {
+		return undefined
+	}
+}
+
+const UndoIcon = iconComponent('UndoIcon')
+const RedoIcon = iconComponent('RedoIcon') ?? iconComponent('Redo')
 
 // Glyph fallback in case Discord has no undo/redo icon component.
 function glyphIcon(label: string) {

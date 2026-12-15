@@ -4,7 +4,7 @@ import { getModules } from '@valenced/modules/finders'
 import { withName, withProps } from '@valenced/modules/finders/filters'
 import { after, before } from '@valenced/patcher'
 import { findInTree } from '@valenced/utils/tree'
-import { createElement } from 'react'
+import { createElement, isValidElement } from 'react'
 import { TextInput } from 'react-native'
 import { attachGestures, setGestureChannelGetter } from './gestures'
 import TypingHistoryPill from './pill'
@@ -647,45 +647,37 @@ function diagnose(
 }
 
 function hasPressExpression(node: any): boolean {
-	return (
-		!!node &&
-		typeof node === 'object' &&
-		!!(node.props as any)?.onPressExpression
-	)
+	return isValidElement(node) && !!(node.props as any)?.onPressExpression
 }
 
-/** Parent of the send button, same spot other plugins add chat buttons to. */
-function findRightActions(root: any): any {
-	return findNode(root, node => {
-		if (!node || typeof node !== 'object') return false
-		const children = node.props?.children
-		if (!Array.isArray(children)) return false
-		return children.some(
-			(child: any) =>
-				hasPressExpression(child) ||
-				(Array.isArray(child?.props?.children) &&
-					child.props.children.some(hasPressExpression)),
-		)
-	})
+/** Child wrapping the send button, exactly as other chat button plugins look for it. */
+function wrapsRightActions(node: any): boolean {
+	if (!isValidElement(node)) return false
+	const innerChild = (node.props as any)?.children
+	if (hasPressExpression(innerChild)) return true
+	if (!isValidElement(innerChild)) return false
+	const kids = (innerChild.props as any)?.children
+	return Array.isArray(kids)
+		? kids.some(hasPressExpression)
+		: hasPressExpression(kids)
 }
 
 function insertBeforeRightActions(root: any, pill: any): boolean {
 	try {
-		const target = findRightActions(root)
-		if (!target) return false
-		const children = target.props.children
-		if (children.some((child: any) => child?.type === TypingHistoryPill))
+		if (!isValidElement(root)) return false
+		const children = (root.props as any)?.children
+		if (children == null) return false
+		const list = Array.isArray(children) ? children : [children]
+		if (list.some((child: any) => child?.type === TypingHistoryPill))
 			return true
-		const at = children.findIndex(
-			(child: any) =>
-				hasPressExpression(child) ||
-				(Array.isArray(child?.props?.children) &&
-					child.props.children.some(hasPressExpression)),
-		)
-		const next = [...children]
-		next.splice(at >= 0 ? at : next.length, 0, pill)
-		target.props.children = next
-		return true
+		const at = list.findIndex(wrapsRightActions)
+		if (at !== -1) {
+			const next = [...list]
+			next.splice(at, 0, pill)
+			;(root.props as any).children = next
+			return true
+		}
+		return list.some((child: any) => insertBeforeRightActions(child, pill))
 	} catch {
 		return false
 	}
@@ -987,14 +979,16 @@ function bootstrap(cleanup: Cleanup, storage: any) {
 
 	// Optional: native chat bar buttons for the inline placement.
 	// Not a dependency, the pill is the fallback if this never loads.
-	cleanup(
-		getModuleWithImportedPath<any>(
-			'modules/chat_input/native/action_buttons/ChatInputActionButton.tsx',
-			mod => {
-				if (typeof mod?.default === 'function') setChatInputButton(mod.default)
-			},
-		),
-	)
+	try {
+		cleanup(
+			getModuleWithImportedPath<any>(
+				'modules/chat_input/native/action_buttons/ChatInputActionButton.tsx',
+				mod => {
+					if (mod?.default) setChatInputButton(mod.default)
+				},
+			),
+		)
+	} catch {}
 	cleanup(
 		getModules(
 			withProps('handleTextChanged'),
