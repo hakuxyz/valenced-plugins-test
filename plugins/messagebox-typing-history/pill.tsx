@@ -219,20 +219,20 @@ export default function TypingHistoryPill({ channelId }: Props) {
 
 	// Native action buttons, so button-menu plugins can gather them
 	// like any other chat bar button. No dependency: without such a
-	// plugin they simply sit in the message box row.
+	// plugin they simply sit in the message box row. No active prop:
+	// undo/redo are momentary actions, and button menus would
+	// otherwise render them as on/off switches.
 	const ActionButton = inline ? getChatInputButton() : undefined
 	if (ActionButton) {
 		return (
 			<Fragment>
 				<ActionButton
 					accessibilityLabel="Undo typing"
-					active={canGoBack}
 					IconComponent={UndoIcon ?? UndoGlyphIcon}
 					onPress={() => run('undo')}
 				/>
 				<ActionButton
 					accessibilityLabel="Redo typing"
-					active={canGoForward}
 					IconComponent={RedoIcon ?? RedoGlyphIcon}
 					onPress={() => run('redo')}
 				/>
