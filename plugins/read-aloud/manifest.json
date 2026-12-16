@@ -1,0 +1,19 @@
+{
+	"format": 1,
+	"id": "hakuxyz.read-aloud",
+	"name": "Read Aloud",
+	"description": "Read incoming messages out loud, like Discord TTS on PC.",
+	"author": "hakuxyz <288539929670189058> (https://github.com/hakuxyz \"GitHub\")",
+	"version": "1.0.0",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js"
+	}
+}
