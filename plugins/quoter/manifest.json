@@ -1,0 +1,28 @@
+{
+	"format": 1,
+	"id": "rosie.quote",
+	"name": "Quoter",
+	"description": "Generate beautiful quote card images directly from messages with full customization.",
+	"author": "Rosie, Benjii, hakuxyz <288539929670189058> (https://github.com/hakuxyz \"GitHub\")",
+	"version": "1.1.6",
+	"icon": "QuoteIcon",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		},
+		"rosie.client-utils": {
+			"version": "*",
+			"optional": true
+		},
+		"rosie.file-uploader": {
+			"version": "*",
+			"optional": true
+		}
+	},
+	"dist": {
+		"script": "index.js"
+	}
+}
