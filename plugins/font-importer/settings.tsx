@@ -102,7 +102,7 @@ export default function SettingsComponent({ api }: any) {
 		<ScrollView keyboardShouldPersistTaps="handled">
 			<Page>
 				<Text variant="body-md/normal" style={{ marginBottom: 12 }}>
-					Import fonts from a direct font URL and use them in Themes.
+					Import fonts from a .ttf/.otf URL or a .json font pack URL.
 				</Text>
 
 				<TableRowGroup title="Logs">
@@ -136,8 +136,8 @@ export default function SettingsComponent({ api }: any) {
 							onChange={setName}
 						/>
 						<TextInput
-							label="Font URL"
-							placeholder="https://example.com/font.ttf"
+							label="Font or manifest URL"
+							placeholder="https://example.com/font.ttf or font-pack.json"
 							value={fontUrl}
 							onChange={setFontUrl}
 						/>

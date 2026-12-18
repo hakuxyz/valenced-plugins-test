@@ -144,18 +144,130 @@ function confirmRestart(name: string) {
 	)
 }
 
+async function importFontFile(source: string, nameInput: string) {
+	const name = nameInput.trim() || fileNameFromSource(source)
+	const id = makeId()
+	const dir = `${fontDir()}/${id}`
+	const file = `${dir}/font${fontExtension(source)}`
+	const data = await downloadSource(source)
+	await writeBinaryFile(file, data)
+
+	const entry: FontEntry = {
+		id,
+		name,
+		source,
+		file,
+		createdAt: Date.now(),
+	}
+
+	const current = await storage.get()
+	await storage.set({
+		fonts: {
+			...(current.fonts ?? {}),
+			[id]: entry,
+		},
+	})
+
+	registerFont(entry)
+	await logInfo(`Imported ${name}`)
+	confirmRestart(name)
+	return entry
+}
+
+async function importFontPack(source: string, manifestJson: any) {
+	const pack = manifestJson as { name?: string; main?: Record<string, string> }
+	if (!pack || typeof pack !== 'object') throw new Error('Manifest is not an object')
+	if (typeof pack.name !== 'string' || !pack.name.trim()) throw new Error('Manifest has no name')
+	if (!pack.main || typeof pack.main !== 'object') throw new Error('Manifest has no fonts')
+
+	const id = makeId()
+	const dir = `${fontDir()}/${id}`
+	const files: Record<string, string> = {}
+
+	await Promise.all(
+		Object.entries(pack.main).map(async ([name, fileUrl]) => {
+			const url = ensureHttpUrl(String(fileUrl))
+			const file = `${dir}/${name}${fontExtension(url)}`
+			const data = await downloadSource(url)
+			await writeBinaryFile(file, data)
+			files[name] = file
+		}),
+	)
+
+	const entry: FontEntry = {
+		id,
+		name: pack.name,
+		source,
+		file: Object.values(files)[0] ?? '',
+		files,
+		createdAt: Date.now(),
+	}
+
+	const current = await storage.get()
+	await storage.set({
+		fonts: {
+			...(current.fonts ?? {}),
+			[id]: entry,
+		},
+	})
+
+	registerFont(entry)
+	await logInfo(`Imported ${pack.name}`)
+	confirmRestart(pack.name)
+	return entry
+}
+
 export async function importFont(input: { name: string; source: string }) {
 	if (!storage) throw new Error('Plugin is not ready')
 	if (!themes) throw new Error('Themes API is not available')
 
 	const source = ensureHttpUrl(input.source)
-	const name = input.name.trim() || fileNameFromSource(source)
+	const lower = source.toLowerCase().split('?')[0].split('#')[0]
 
+	if (lower.endsWith('.json')) {
+		const res = await fetch(source)
+		if (!res.ok) throw new Error(`Request failed (${res.status})`)
+		const json = await res.json()
+		return await importFontPack(source, json)
+	}
+
+	if (lower.endsWith('.ttf') || lower.endsWith('.otf') || lower.endsWith('.woff') || lower.endsWith('.woff2')) {
+		return await importFontFile(source, input.name)
+	}
+
+	const res = await fetch(source)
+	if (!res.ok) throw new Error(`Request failed (${res.status})`)
+	const contentType = (res.headers.get('content-type') ?? '').toLowerCase()
+
+	if (contentType.includes('application/json') || contentType.includes('text/json')) {
+		const json = await res.json()
+		return await importFontPack(source, json)
+	}
+
+	const textProbe = contentType.includes('text/') || contentType.includes('xml')
+	if (textProbe) {
+		const text = await res.text()
+		try {
+			const json = JSON.parse(text)
+			return await importFontPack(source, json)
+		} catch {
+			throw new Error('URL did not return a font file or font manifest')
+		}
+	}
+
+	const data = await res.arrayBuffer()
+	const bytes = new Uint8Array(data)
+	const looksLikeJson = bytes[0] === 123
+	if (looksLikeJson) {
+		const text = new TextDecoder().decode(bytes)
+		const json = JSON.parse(text)
+		return await importFontPack(source, json)
+	}
+
+	const name = input.name.trim() || fileNameFromSource(source)
 	const id = makeId()
 	const dir = `${fontDir()}/${id}`
 	const file = `${dir}/font${fontExtension(source)}`
-
-	const data = await downloadSource(source)
 	await writeBinaryFile(file, data)
 
 	const entry: FontEntry = {
@@ -200,4 +312,12 @@ export async function removeFont(id: string) {
 	} catch {}
 
 	await logInfo(`Removed ${entry?.name ?? id}`)
+	Alert.alert(
+		'Font removed',
+		`${entry?.name ?? 'Font'} was removed. Restart to fully apply the change.`,
+		[
+			{ text: 'Later', style: 'cancel' },
+			{ text: 'Restart', onPress: reloadApp },
+		],
+	)
 }
