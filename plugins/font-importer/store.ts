@@ -123,12 +123,7 @@ function ensureHttpUrl(source: string) {
 	return value
 }
 
-function parseFontPackManifest(json: any) {
-	if (!json || typeof json !== 'object') throw new Error('Manifest is not an object')
-	if (typeof json.name !== 'string' || !json.name.trim()) throw new Error('Manifest has no name')
-	if (!json.main || typeof json.main !== 'object') throw new Error('Manifest has no fonts')
-	return json as { name: string; description?: string; main: Record<string, string> }
-}
+
 
 async function downloadSource(source: string) {
 	const res = await fetch(source)
@@ -136,13 +131,7 @@ async function downloadSource(source: string) {
 	return await res.arrayBuffer()
 }
 
-async function fetchJson(source: string) {
-	let url = source
-	if (url.startsWith('/')) url = `file://${url}`
-	const res = await fetch(url)
-	if (!res.ok) throw new Error(`Request failed (${res.status})`)
-	return await res.json()
-}
+
 
 function confirmRestart(name: string) {
 	Alert.alert(
@@ -155,13 +144,11 @@ function confirmRestart(name: string) {
 	)
 }
 
-export async function importFont(input: { name: string; source: string; allowLocal?: boolean }) {
+export async function importFont(input: { name: string; source: string }) {
 	if (!storage) throw new Error('Plugin is not ready')
 	if (!themes) throw new Error('Themes API is not available')
 
-	const raw = input.source.trim()
-	if (!raw) throw new Error('Font URL is required')
-	const source = input.allowLocal ? raw : ensureHttpUrl(raw)
+	const source = ensureHttpUrl(input.source)
 	const name = input.name.trim() || fileNameFromSource(source)
 
 	const id = makeId()
@@ -190,49 +177,6 @@ export async function importFont(input: { name: string; source: string; allowLoc
 	registerFont(entry)
 	await logInfo(`Imported ${name}`)
 	confirmRestart(name)
-	return entry
-}
-
-export async function importFontManifest(source: string) {
-	if (!storage) throw new Error('Plugin is not ready')
-	if (!themes) throw new Error('Themes API is not available')
-
-	const url = source.trim()
-	if (!url) throw new Error('Manifest URL or file path is required')
-	const manifestJson = parseFontPackManifest(await fetchJson(url))
-	const id = makeId()
-	const dir = `${fontDir()}/${id}`
-	const files: Record<string, string> = {}
-
-	await Promise.all(
-		Object.entries(manifestJson.main).map(async ([name, fileUrl]) => {
-			const file = `${dir}/${name}${fontExtension(fileUrl)}`
-			const data = await downloadSource(ensureHttpUrl(fileUrl))
-			await writeBinaryFile(file, data)
-			files[name] = file
-		}),
-	)
-
-	const entry: FontEntry = {
-		id,
-		name: manifestJson.name,
-		source: url,
-		file: Object.values(files)[0] ?? '',
-		files,
-		createdAt: Date.now(),
-	}
-
-	const current = await storage.get()
-	await storage.set({
-		fonts: {
-			...(current.fonts ?? {}),
-			[id]: entry,
-		},
-	})
-
-	registerFont(entry)
-	await logInfo(`Imported ${manifestJson.name}`)
-	confirmRestart(manifestJson.name)
 	return entry
 }
 
