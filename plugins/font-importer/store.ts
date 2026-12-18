@@ -1,8 +1,7 @@
 import { FileModule } from '@valenced/discord/native'
 import { rm } from '@valenced/modules/native/fs'
 import { pluginStorageDirFor } from '@valenced/plugins/constants'
-import { reloadApp } from '@valenced/modules/native/app'
-import { Alert } from 'react-native'
+import { Alert, NativeModules } from 'react-native'
 import {
 	fileNameFromSource,
 	fontExtension,
@@ -133,13 +132,20 @@ async function downloadSource(source: string) {
 
 
 
+function restartApp() {
+	const bundle = (NativeModules as any).BundleUpdaterManager
+	if (bundle?.reload) return bundle.reload()
+	const dev = (NativeModules as any).DevSettings
+	if (dev?.reload) return dev.reload()
+}
+
 function confirmRestart(name: string) {
 	Alert.alert(
 		'Font imported',
 		`${name} was saved. Restart to apply it in Themes > Fonts.`,
 		[
 			{ text: 'Later', style: 'cancel' },
-			{ text: 'Restart', onPress: reloadApp },
+			{ text: 'Restart', onPress: restartApp },
 		],
 	)
 }
@@ -317,7 +323,7 @@ export async function removeFont(id: string) {
 		`${entry?.name ?? 'Font'} was removed. Restart to fully apply the change.`,
 		[
 			{ text: 'Later', style: 'cancel' },
-			{ text: 'Restart', onPress: reloadApp },
+			{ text: 'Restart', onPress: restartApp },
 		],
 	)
 }
