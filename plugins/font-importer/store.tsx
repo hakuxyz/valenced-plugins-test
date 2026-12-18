@@ -68,7 +68,7 @@ function registerFont(entry: FontEntry) {
 async function appendLog(entry: LogEntry) {
 	const data = await storage.get()
 	const logs = [entry, ...(data.logs ?? [])].slice(0, 100)
-	await storage.set({ logs })
+	await storage.set({ ...data, logs })
 }
 
 export async function logInfo(message: string) {
@@ -192,6 +192,7 @@ async function importFontFile(source: string, nameInput: string) {
 
 	const current = await storage.get()
 	await storage.set({
+		...current,
 		fonts: {
 			...(current.fonts ?? {}),
 			[id]: entry,
@@ -235,6 +236,7 @@ async function importFontPack(source: string, manifestJson: any) {
 
 	const current = await storage.get()
 	await storage.set({
+		...current,
 		fonts: {
 			...(current.fonts ?? {}),
 			[id]: entry,
@@ -310,6 +312,7 @@ export async function importFont(input: { name: string; source: string }) {
 
 	const current = await storage.get()
 	await storage.set({
+		...current,
 		fonts: {
 			...(current.fonts ?? {}),
 			[id]: entry,
@@ -324,7 +327,8 @@ export async function importFont(input: { name: string; source: string }) {
 
 export async function clearLogs() {
 	if (!storage) throw new Error('Plugin is not ready')
-	await storage.set({ logs: [] })
+	const current = await storage.get()
+	await storage.set({ ...current, logs: [] })
 }
 
 export async function removeFont(id: string) {
@@ -335,7 +339,7 @@ export async function removeFont(id: string) {
 
 	const fonts = { ...(current.fonts ?? {}) }
 	delete fonts[id]
-	await storage.set({ fonts })
+	await storage.set({ ...current, fonts, logs: [{ id: makeId(), level: 'info' as const, message: `Removed ${entry.name}`, at: Date.now() }, ...(current.logs ?? [])].slice(0, 100) })
 
 	const paths = new Set<string>()
 	if (entry.file) paths.add(entry.file)
@@ -349,7 +353,6 @@ export async function removeFont(id: string) {
 		await rm(`${fontDir()}/${id}`)
 	} catch {}
 
-	await logInfo(`Removed ${entry.name}`)
 	openRestartAlert(
 		RemoveAlertKey,
 		'Reload Required',
