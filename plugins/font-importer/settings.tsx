@@ -53,7 +53,6 @@ export default function SettingsComponent({ api }: any) {
 		[data],
 	)
 	const logs = data?.logs ?? []
-	const [name, setName] = useState('')
 	const [fontUrl, setFontUrl] = useState('')
 	const [busy, setBusy] = useState(false)
 	const [showLogs, setShowLogs] = useState(false)
@@ -69,8 +68,7 @@ export default function SettingsComponent({ api }: any) {
 
 		setBusy(true)
 		try {
-			await importFont({ name, source: value })
-			setName('')
+			await importFont({ source: value })
 			setFontUrl('')
 		} catch (e) {
 			const message = e instanceof Error ? e.message : String(e)
@@ -129,12 +127,6 @@ export default function SettingsComponent({ api }: any) {
 
 				<TableRowGroup title="Import font URL">
 					<View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 10 }}>
-						<TextInput
-							label="Font name"
-							placeholder="My Font"
-							value={name}
-							onChange={setName}
-						/>
 						<TextInput
 							label="Font or manifest URL"
 							placeholder="https://example.com/font.ttf or font-pack.json"

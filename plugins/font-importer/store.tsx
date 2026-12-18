@@ -174,12 +174,14 @@ function confirmRestart(name: string) {
 	)
 }
 
-async function importFontFile(source: string, nameInput: string) {
-	const name = nameInput.trim() || fileNameFromSource(source)
+async function importFontFile(source: string) {
+	const name = fileNameFromSource(source).replace(/\.[^.]+$/, '') || 'Imported Font'
 	const id = makeId()
 	const dir = `${fontDir()}/${id}`
 	const file = `${dir}/font${fontExtension(source)}`
+	await logInfo(`Downloading font file: ${name}`)
 	const data = await downloadSource(source)
+	await logInfo(`Saving font file: ${fileNameFromSource(source)}`)
 	await writeBinaryFile(file, data)
 
 	const entry: FontEntry = {
@@ -211,13 +213,18 @@ async function importFontPack(source: string, manifestJson: any) {
 	if (typeof pack.name !== 'string' || !pack.name.trim()) throw new Error('Manifest has no name')
 	if (!pack.main || typeof pack.main !== 'object') throw new Error('Manifest has no fonts')
 
+	const names = Object.keys(pack.main)
+	if (!names.length) throw new Error('Manifest has no fonts')
+	await logInfo(`Parsed font manifest: ${pack.name} (${names.length} files)`)
+
 	const id = makeId()
 	const dir = `${fontDir()}/${id}`
 	const files: Record<string, string> = {}
 
 	await Promise.all(
-		Object.entries(pack.main).map(async ([name, fileUrl]) => {
-			const url = ensureHttpUrl(String(fileUrl))
+		names.map(async name => {
+			const url = ensureHttpUrl(String(pack.main![name]))
+			await logInfo(`Downloading ${name}`)
 			const file = `${dir}/${name}${fontExtension(url)}`
 			const data = await downloadSource(url)
 			await writeBinaryFile(file, data)
@@ -227,7 +234,7 @@ async function importFontPack(source: string, manifestJson: any) {
 
 	const entry: FontEntry = {
 		id,
-		name: pack.name,
+		name: pack.name.trim(),
 		source,
 		file: Object.values(files)[0] ?? '',
 		files,
@@ -244,19 +251,33 @@ async function importFontPack(source: string, manifestJson: any) {
 	}, true)
 
 	registerFont(entry)
-	await logInfo(`Imported ${pack.name}`)
-	confirmRestart(pack.name)
+	await logInfo(`Imported ${pack.name.trim()}`)
+	confirmRestart(pack.name.trim())
 	return entry
 }
 
-export async function importFont(input: { name: string; source: string }) {
+function normalizeSource(source: string) {
+	return source.trim()
+}
+
+async function assertNotDuplicate(source: string) {
+	const current = await storage.get()
+	const existing = Object.values(current.fonts ?? {}).find(font => normalizeSource(font.source) === source)
+	if (existing) throw new Error(`Font already imported: ${existing.name}`)
+}
+
+export async function importFont(input: { source: string }) {
 	if (!storage) throw new Error('Plugin is not ready')
 	if (!themes) throw new Error('Themes API is not available')
 
-	const source = ensureHttpUrl(input.source)
+	const source = ensureHttpUrl(normalizeSource(input.source))
+	await assertNotDuplicate(source)
+	await logInfo(`Parsing URL: ${source}`)
+
 	const lower = source.toLowerCase().split('?')[0].split('#')[0]
 
 	if (lower.endsWith('.json')) {
+		await logInfo('Detected JSON font manifest')
 		const res = await fetch(source)
 		if (!res.ok) throw new Error(`Request failed (${res.status})`)
 		const json = await res.json()
@@ -264,12 +285,14 @@ export async function importFont(input: { name: string; source: string }) {
 	}
 
 	if (lower.endsWith('.ttf') || lower.endsWith('.otf') || lower.endsWith('.woff') || lower.endsWith('.woff2')) {
-		return await importFontFile(source, input.name)
+		await logInfo('Detected font file URL')
+		return await importFontFile(source)
 	}
 
 	const res = await fetch(source)
 	if (!res.ok) throw new Error(`Request failed (${res.status})`)
 	const contentType = (res.headers.get('content-type') ?? '').toLowerCase()
+	await logInfo(`Fetched URL (${contentType || 'unknown content type'})`)
 
 	if (contentType.includes('application/json') || contentType.includes('text/json')) {
 		const json = await res.json()
@@ -291,15 +314,18 @@ export async function importFont(input: { name: string; source: string }) {
 	const bytes = new Uint8Array(data)
 	const looksLikeJson = bytes[0] === 123
 	if (looksLikeJson) {
+		await logInfo('Detected JSON payload')
 		const text = new TextDecoder().decode(bytes)
 		const json = JSON.parse(text)
 		return await importFontPack(source, json)
 	}
 
-	const name = input.name.trim() || fileNameFromSource(source)
+	await logInfo('Detected binary font payload')
+	const name = fileNameFromSource(source).replace(/\.[^.]+$/, '') || 'Imported Font'
 	const id = makeId()
 	const dir = `${fontDir()}/${id}`
 	const file = `${dir}/font${fontExtension(source)}`
+	await logInfo(`Downloading font: ${name}`)
 	await writeBinaryFile(file, data)
 
 	const entry: FontEntry = {
