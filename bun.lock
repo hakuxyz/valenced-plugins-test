@@ -26,8 +26,14 @@
     "themes/chilanka": {
       "name": "@hakuxyz/valenced-chilanka-font",
     },
+    "themes/choco-cooky": {
+      "name": "@hakuxyz/valenced-choco-cooky-font",
+    },
     "themes/dm-mono": {
       "name": "@hakuxyz/valenced-dm-mono-font",
+    },
+    "themes/lexend-deca": {
+      "name": "@hakuxyz/valenced-lexend-deca-font",
     },
     "themes/fonts": {
       "name": "@hakuxyz/valenced-my-diary-font",
@@ -215,6 +221,8 @@
 
     "@hakuxyz/valenced-chilanka-font": ["@hakuxyz/valenced-chilanka-font@workspace:themes/chilanka"],
 
+    "@hakuxyz/valenced-choco-cooky-font": ["@hakuxyz/valenced-choco-cooky-font@workspace:themes/choco-cooky"],
+
     "@hakuxyz/valenced-dm-mono-font": ["@hakuxyz/valenced-dm-mono-font@workspace:themes/dm-mono"],
 
     "@hakuxyz/valenced-handwriting-font": ["@hakuxyz/valenced-handwriting-font@workspace:themes/handwriting"],
@@ -222,6 +230,8 @@
     "@hakuxyz/valenced-my-cat-font": ["@hakuxyz/valenced-my-cat-font@workspace:themes/my-cat"],
 
     "@hakuxyz/valenced-my-diary-font": ["@hakuxyz/valenced-my-diary-font@workspace:themes/fonts"],
+
+    "@hakuxyz/valenced-lexend-deca-font": ["@hakuxyz/valenced-lexend-deca-font@workspace:themes/lexend-deca"],
 
     "@hakuxyz/valenced-pure-black-theme": ["@hakuxyz/valenced-pure-black-theme@workspace:themes/pure-black"],
 
