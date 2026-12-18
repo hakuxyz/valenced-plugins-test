@@ -81,8 +81,6 @@ export interface BasicMessageData {
 	invalidEmojis?: BasicEmoji[]
 	validNonShortcutEmojis?: BasicEmoji[]
 }
-
-// GuildTextChannelRecord
 export interface BasicChannel {
 	guild_id?: string
 	id: string
@@ -97,7 +95,6 @@ export interface EmojiUtils {
 			channel?: BasicChannel
 			intention: EmojiIntention
 			forceIncludeExternalGuilds?: boolean
-			// Our own property
 			bypass?: boolean
 		}): number | null
 	}

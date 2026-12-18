@@ -7,7 +7,6 @@ import type { DiscordModules } from '@valenced/discord/types'
 import type { FakeNitroPluginContext } from '../..'
 import type { BasicEmoji, BasicSticker } from './types'
 
-/** Builds the rows of the chat list, search results and other message previews */
 interface RowManager {
 	prototype: {
 		generate(row: unknown): MessageRow
@@ -56,7 +55,6 @@ interface RowMessage {
 	attachments?: unknown[]
 	useAttachmentGridLayout?: boolean
 	useAttachmentUploadPreview?: boolean
-	/** Preview of the message this one replies to */
 	referencedMessage?: { message?: RowMessage }
 }
 
@@ -69,11 +67,8 @@ interface ExpressionLink {
 }
 
 const MessageRowType = 1
-// EmojiConstants.MAX_EMOJI_TO_BE_JUMBO
 const MaxJumboEmojis = 30
-// NativeLottieView.NativeLottieRenderMode.LOOP
 const StickerRenderModeLoop = 0
-// Discord renders every sticker in chat at this size
 const StickerSize = 160
 
 const ExpressionUrlRegex =
@@ -94,8 +89,6 @@ export default function realifyExpressions({
 
 		const emoji = EmojiStore.getCustomEmojiById(id)
 		animated ||= emoji?.animated ?? false
-
-		// Same as Discord's own emoji nodes
 		return {
 			type: 'customEmoji',
 			id,
@@ -114,11 +107,8 @@ export default function realifyExpressions({
 		const sticker = {
 			id,
 			name: known?.name ?? name ?? 'Sticker',
-			// PNG works for both static and APNG stickers
 			format_type: known?.format_type ?? (extension === 'gif' ? 4 : 2),
 		}
-
-		// Same as Discord's transformStickers
 		return {
 			...sticker,
 			asset: id,
@@ -137,7 +127,6 @@ export default function realifyExpressions({
 	): RowMessage | undefined {
 		const settings = storage.cache?.expressions
 		const emojis = settings?.emojis.transform
-		// Reply previews only show text, so sticker links stay as links there
 		const stickers = !isReplyPreview && settings?.stickers.transform
 		if (!emojis && !stickers) return
 
@@ -148,8 +137,6 @@ export default function realifyExpressions({
 			const link = parseExpressionUrl(url)
 			if (link?.kind === 'emojis' ? emojis : stickers) return link
 		}
-
-		// Nodes may be cached by Discord, so they're copied instead of changed
 		const convertNodes = (nodes: ContentNode[]) => {
 			let changed = false
 			const result: ContentNode[] = []
@@ -188,8 +175,6 @@ export default function realifyExpressions({
 
 		const original = message.content ?? []
 		let content = convertNodes(original)
-
-		// A message that is only one link has its content hidden behind the embed
 		let removedEmbeds = false
 		const embeds = message.embeds?.filter(embed => {
 			if (embed?.type !== 'image' && embed?.type !== 'gifv') return true
@@ -233,15 +218,12 @@ export default function realifyExpressions({
 	}
 
 	cleanup(
-		// utils/AvatarUtils.tsx
 		getModules(withProps<AvatarUtils>('getEmojiURL'), exports => {
 			AvatarUtils = exports
 		}),
-		// modules/stickers/StickersUtils.tsx
 		getModules(withProps<StickersUtils>('getStickerAssetUrl'), exports => {
 			StickersUtils = exports
 		}),
-		// modules/messages/native/renderer/RowGenerator.tsx
 		getModules(withName<RowManager>('RowManager'), ({ prototype }) => {
 			cleanup(
 				after(prototype, 'generate', row => {
@@ -308,8 +290,6 @@ function isWhitespace(node: ContentNode) {
 		!node.content.trim()
 	)
 }
-
-/** Removes whitespace left at the edges by removed sticker links */
 function trimWhitespace(nodes: ContentNode[]) {
 	let start = 0
 	let end = nodes.length
@@ -318,8 +298,6 @@ function trimWhitespace(nodes: ContentNode[]) {
 
 	return start === 0 && end === nodes.length ? nodes : nodes.slice(start, end)
 }
-
-/** Same rule Discord uses for messages with only emojis */
 function isJumboable(nodes: ContentNode[]) {
 	let count = 0
 

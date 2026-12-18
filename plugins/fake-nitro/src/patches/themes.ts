@@ -21,7 +21,6 @@ export default function themes({
 	},
 }: FakeNitroPluginContext) {
 	cleanup(
-		// modules/client_themes/ClientThemesBackgroundActionCreators.tsx
 		getModules(
 			withProps<{
 				updateMobilePendingThemeIndex(index: number): void
@@ -69,15 +68,11 @@ export default function themes({
 			} = e
 
 			if (
-				// If we are *maybe* trying to sync a Nitro theme, and we don't have Nitro,
-				// attempt to turn sync off and set the theme
 				!canActuallyUse(ProductCatalog.CLIENT_THEMES) &&
 				appearance?.shouldSync !== false &&
 				appearance?.settings.clientThemeSettings?.backgroundGradientPresetId !==
 					undefined
 			) {
-				// Fixes some weird race condition where a theme sync happens
-				// when shouldSync is turned off after dispatching
 				const originalPresetId =
 					appearance.settings.clientThemeSettings.backgroundGradientPresetId
 
@@ -99,6 +94,5 @@ export default function themes({
 }
 
 function isNonGradientThemeIndex(index: number) {
-	// [Light, Dark, Midnight, Auto, (...custom themes)]
 	return index < 4
 }

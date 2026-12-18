@@ -16,13 +16,12 @@ import type {
 	BasicSticker,
 	EmojiConstants,
 	EmojiPickerList,
-	EmojiUtils,
 } from './types'
 
 const EMBED_LINKS = 1n << 14n
 const USE_EXTERNAL_STICKERS = 1n << 37n
 
-let EmojiUtilsModule!: EmojiUtils
+let EmojiUtilsTarget: any
 
 export default function fakeifyExpressions(api: FakeNitroPluginContext) {
 	patchEmojiPicker(api)
@@ -31,7 +30,6 @@ export default function fakeifyExpressions(api: FakeNitroPluginContext) {
 
 function patchEmojiPicker({
 	cleanup,
-	plugin,
 	unscoped: {
 		discord: {
 			utils: {
@@ -43,93 +41,92 @@ function patchEmojiPicker({
 		patcher: { before },
 	},
 }: FakeNitroPluginContext) {
-	cleanup(
-		// utils/EmojiUtils.tsx
-		getModuleWithImportedPath<any>('utils/EmojiUtils.tsx', exports => {
-			const target =
-				typeof exports?.default?.getEmojiUnavailableReason === 'function'
-					? exports.default
-					: exports
-			EmojiUtilsModule = { default: target } as any
+	const seen = new Set<any>()
 
-			const [EmojiConstants] = lookupModuleWithImportedPath<EmojiConstants>(
-				'modules/emojis/EmojiConstants.tsx',
-			)
+	function patchEmojiUtils(exports: any) {
+		const target =
+			typeof exports?.default?.getEmojiUnavailableReason === 'function'
+				? exports.default
+				: typeof exports?.getEmojiUnavailableReason === 'function'
+					? exports
+					: null
+		if (!target || seen.has(target)) return
+		seen.add(target)
+		EmojiUtilsTarget = target
 
-			if (!EmojiConstants) {
-				plugin.reportError('Failed to find EmojiConstants module')
-				plugin.disable()
-				return
-			}
+		const [EmojiConstants] = lookupModuleWithImportedPath<EmojiConstants>(
+			'modules/emojis/EmojiConstants.tsx',
+		)
+		if (!EmojiConstants) return
 
-			const ALLOWED_INTENTIONS = new Set([
-				EmojiConstants.EmojiIntention.CHAT,
-				EmojiConstants.EmojiIntention.AUTO_SUGGESTION,
-			])
+		const ALLOWED_INTENTIONS = new Set([
+			EmojiConstants.EmojiIntention.CHAT,
+			EmojiConstants.EmojiIntention.AUTO_SUGGESTION,
+		])
 
-			cleanup(
-				instead(
-					target,
-					'getEmojiUnavailableReason',
-					function (args: any[], orig: (...a: any[]) => any) {
-						const [{ intention, bypass }] = args
+		cleanup(
+			instead(
+				target,
+				'getEmojiUnavailableReason',
+				function (args: any[], orig: (...a: any[]) => any) {
+					const [{ intention, bypass } = {} as any] = args ?? []
+					if (ALLOWED_INTENTIONS.has(intention) && !bypass) return null
+					return orig.apply(this, args)
+				},
+			),
+		)
 
-						if (ALLOWED_INTENTIONS.has(intention) && !bypass) return null
-
-						return orig.apply(this, args)
-					},
-				),
-				// modules/emoji_picker/native/components/EmojiPickerList.tsx
-				getModuleWithImportedPath(
-					'modules/emoji_picker/native/components/EmojiPickerList.tsx',
-					(EmojiPickerListModule: {
-						default: MemoExoticComponent<EmojiPickerList>
-					}) => {
-						const emptySet = new Set<string>()
-
-						cleanup(
-							before(EmojiPickerListModule.default, 'type', args => {
-								const [props] = args
-
-								const isPickingForChat = ALLOWED_INTENTIONS.has(
-									props.emojiPickerIntention,
-								)
-
-								if (isPickingForChat) {
-									for (const cat of props.categories) {
-										if ('emojisDisabled' in cat) {
-											cat.emojisDisabled = emptySet
-											cat.isNitroLocked = false
-										}
+		cleanup(
+			getModuleWithImportedPath(
+				'modules/emoji_picker/native/components/EmojiPickerList.tsx',
+				(EmojiPickerListModule: {
+					default: MemoExoticComponent<EmojiPickerList>
+				}) => {
+					const emptySet = new Set<string>()
+					cleanup(
+						before(EmojiPickerListModule.default, 'type', (args: [any]) => {
+							const [props] = args
+							if (ALLOWED_INTENTIONS.has(props?.emojiPickerIntention)) {
+								for (const cat of props?.categories ?? []) {
+									if (cat && 'emojisDisabled' in cat) {
+										cat.emojisDisabled = emptySet
+										cat.isNitroLocked = false
 									}
 								}
+							}
+							return args
+						}),
+					)
+				},
+			),
+		)
 
-								return args
-							}),
-						)
-					},
-				),
-				getModuleWithImportedPath<{
-					default: FC<{ stickers: BasicSticker[] }>
-				}>(
-					'modules/stickers/native/StickerPickerListRow.tsx',
-					StickerPickerListRowModule => {
-						cleanup(
-							before(StickerPickerListRowModule, 'default', args => {
-								const [props] = args
-
-								props.stickers = props.stickers.map(sticker => ({
+		cleanup(
+			getModuleWithImportedPath<{
+				default: FC<{ stickers: BasicSticker[] }>
+			}>(
+				'modules/stickers/native/StickerPickerListRow.tsx',
+				StickerPickerListRowModule => {
+					cleanup(
+						before(StickerPickerListRowModule, 'default', (args: [any]) => {
+							const [props] = args
+							if (Array.isArray(props?.stickers)) {
+								props.stickers = props.stickers.map((sticker: any) => ({
 									...sticker,
 									available: true,
 								}))
+							}
+							return args
+						}),
+					)
+				},
+			),
+		)
+	}
 
-								return args
-							}),
-						)
-					},
-				),
-			)
-		}),
+	cleanup(
+		getModuleWithImportedPath<any>('utils/EmojiUtils.tsx', patchEmojiUtils),
+		getModules(withProps('getEmojiUnavailableReason'), patchEmojiUtils),
 	)
 }
 
@@ -158,7 +155,7 @@ function patchSendAndEditMessages({
 					extraData: object,
 				) => Promise<any>
 			}>('sendMessage'),
-			MessageActionCreators => {
+			(MessageActionCreators: any) => {
 				const PermissionStore =
 					Stores.PermissionStore as DiscordModules.Flux.Store<{
 						can: (perm: bigint, channel: BasicChannel) => boolean
@@ -188,7 +185,6 @@ function patchSendAndEditMessages({
 
 					function replaceEmoji(emoji: BasicEmoji) {
 						const link = buildEmojiUrl(emoji, settings.expressions.emojis.size)
-
 						data.content = data.content.replace(
 							buildEmojiString(emoji),
 							linkWithConfig(link, emoji.name, settings.expressions.hyperlink),
@@ -197,11 +193,7 @@ function patchSendAndEditMessages({
 
 					if (data.invalidEmojis?.length) {
 						bypassed = true
-
-						for (const emoji of data.invalidEmojis) {
-							replaceEmoji(emoji)
-						}
-
+						for (const emoji of data.invalidEmojis) replaceEmoji(emoji)
 						data.invalidEmojis = []
 					}
 
@@ -210,14 +202,14 @@ function patchSendAndEditMessages({
 
 						for (const emoji of data.validNonShortcutEmojis) {
 							const unavailableReason =
-								EmojiUtilsModule.default.getEmojiUnavailableReason(
-									// @ts-expect-error: We don't need the intention prop really
-									{
-										channel,
-										emoji,
-										bypass: true,
-									},
-								)
+								typeof EmojiUtilsTarget?.getEmojiUnavailableReason ===
+								'function'
+									? EmojiUtilsTarget.getEmojiUnavailableReason({
+											channel,
+											emoji,
+											bypass: true,
+										})
+									: null
 
 							if (unavailableReason === null) continue
 
@@ -226,7 +218,7 @@ function patchSendAndEditMessages({
 						}
 
 						data.validNonShortcutEmojis = data.validNonShortcutEmojis.filter(
-							e => !bypassedEmojis.has(e),
+							(e: BasicEmoji) => !bypassedEmojis.has(e),
 						)
 
 						bypassed ||= bypassedEmojis.size > 0
@@ -246,7 +238,7 @@ function patchSendAndEditMessages({
 					instead(
 						MessageActionCreators,
 						'sendMessage',
-						async function patchSendMessage(args, orig) {
+						async function (args: any[], orig: (...a: any[]) => any) {
 							const settings = await storage.get()
 							if (settings.expressions.emojis.size)
 								await patchSendOrEditArgs(args[0], args[1])
@@ -256,7 +248,7 @@ function patchSendAndEditMessages({
 					instead(
 						MessageActionCreators,
 						'editMessage',
-						async function patchEditMessage(args, orig) {
+						async function (args: any[], orig: (...a: any[]) => any) {
 							const settings = await storage.get()
 							if (settings.expressions.emojis.size)
 								await patchSendOrEditArgs(args[0], args[2])
@@ -266,30 +258,26 @@ function patchSendAndEditMessages({
 					instead(
 						MessageActionCreators,
 						'sendStickers',
-						async function (args, original) {
+						async function (args: any[], original: (...a: any[]) => any) {
 							const settings = await storage.get()
 							if (!settings.expressions.stickers.size)
 								return await original.apply(this, args)
 
 							const [channelId, stickerIds, _, extra] = args
 							const channel = ChannelStore.getChannel(channelId)
-
 							if (!channel) return
 
 							const isPrivateChannel = channel.isPrivate()
-
 							const canUseExternalStickers =
 								canActuallyUse(ProductCatalog.STICKERS_EVERYWHERE) &&
 								(isPrivateChannel ||
 									PermissionStore.can(USE_EXTERNAL_STICKERS, channel))
-
 							const canEmbedLinks =
 								isPrivateChannel || PermissionStore.can(EMBED_LINKS, channel)
 
-							const stickers = stickerIds
-								.map(id => {
+							const stickers = (stickerIds as string[])
+								.map((id: string) => {
 									const sticker = StickersStore.getStickerById(id)
-
 									if (
 										!sticker ||
 										'pack_id' in sticker ||
@@ -303,7 +291,6 @@ function patchSendAndEditMessages({
 										sticker,
 										settings.expressions.stickers.size,
 									)
-
 									return linkWithConfig(
 										link,
 										sticker.name,
@@ -323,9 +310,7 @@ function patchSendAndEditMessages({
 
 								return await MessageActionCreators.sendMessage(
 									channelId,
-									{
-										content: stickers.join(' '),
-									},
+									{ content: stickers.join(' ') },
 									_,
 									extra,
 								)
@@ -355,11 +340,9 @@ function buildStickerUrl(sticker: BasicSticker, size: number) {
 function stickerFormatTypeToExtension(formatType: number) {
 	switch (formatType) {
 		case 1:
-		// APNG
 		case 2:
 			return 'png'
 		case 3:
-			// LOTTIE stickers are not supported
 			showUnsupportedStickerAlert()
 			throw new Error('Fake Nitro: Lottie stickers are not supported')
 		case 4:

@@ -69,7 +69,6 @@ export default plugin<ApiOptions>({
 		const { cleanup } = api
 
 		cleanup(
-			// modules/premium/ProductCatalog.tsx
 			getModules(withProps<ProductCatalog>('canUserUse'), Catalog => {
 				ProductCatalog = Catalog
 				canActuallyUse = Catalog.canUserUse.bind(Catalog)
@@ -77,8 +76,6 @@ export default plugin<ApiOptions>({
 				cleanup(
 					instead(Catalog, 'canUserUse', function (args, orig) {
 						switch (args[0]) {
-							// case this.EMOJIS_EVERYWHERE:
-							// case this.ANIMATED_EMOJIS:
 							case this.CLIENT_THEMES:
 							case this.STICKERS_EVERYWHERE:
 							case this.APP_ICONS:

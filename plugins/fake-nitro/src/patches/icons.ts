@@ -14,7 +14,6 @@ export default function appIcons(api: FakeNitroPluginContext) {
 	} = api
 
 	cleanup(
-		// modules/app_icons/AppIconTypes.tsx
 		getModules(withProps<AppIconTypes>('MasterAppIconIds'), AppIconTypes => {
 			const { FreemiumAppIconIds, MasterAppIconIds } = AppIconTypes
 
@@ -24,7 +23,6 @@ export default function appIcons(api: FakeNitroPluginContext) {
 				AppIconTypes.FreemiumAppIconIds = FreemiumAppIconIds
 			})
 		}),
-		// modules/app_icons/native/AppIconUtils.tsx
 		getModules(withProps<AppIconUtils>('getIcons'), AppIconUtils => {
 			patchAppIconUtils(AppIconUtils, api)
 		}),
