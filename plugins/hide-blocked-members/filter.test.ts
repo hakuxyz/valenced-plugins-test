@@ -53,6 +53,23 @@ test('drops a group header whose only member is hidden', () => {
 	expect(result[1].userId).toBe('111')
 })
 
+test('keeps a group header while more members are still loading', () => {
+	// count says 2, only the hidden member is rendered so far
+	const rows = [header('a', 2), member('222')]
+	const result = filterRows(rows, storage)
+	expect(result).toHaveLength(1)
+	expect(result[0].group.id).toBe('a')
+	expect(result[0].count).toBe(1)
+})
+
+test('keeps a group header when a row without a user id stays', () => {
+	const rows = [header('a', 2), member('222'), { type: 0, label: 'invite' }]
+	const result = filterRows(rows, storage)
+	expect(result).toHaveLength(2)
+	expect(result[0].group.id).toBe('a')
+	expect(result[1].label).toBe('invite')
+})
+
 test('drops empty groups from props but keeps populated ones', () => {
 	const props = {
 		rows: [header('a', 1), member('222'), header('b', 1), member('111')],

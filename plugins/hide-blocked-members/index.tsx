@@ -124,16 +124,19 @@ function filterRowsWithInfo(rows: any[], storage: any): FilteredRows {
 			continue
 		}
 
-		const userId = rowUserId(row)
-		if (!userId) {
-			kept.push(row)
-			continue
-		}
+		// count every row, also ones without a user id, so a kept row never
+		// loses its header
 		if (lastHeader) {
 			membersByHeader.set(
 				lastHeader,
 				(membersByHeader.get(lastHeader) ?? 0) + 1,
 			)
+		}
+
+		const userId = rowUserId(row)
+		if (!userId) {
+			kept.push(row)
+			continue
 		}
 		if (!shouldHide(userId, storage)) {
 			kept.push(row)
@@ -151,10 +154,15 @@ function filterRowsWithInfo(rows: any[], storage: any): FilteredRows {
 		if (key) removedByGroup.set(key, (removedByGroup.get(key) ?? 0) + 1)
 	}
 
-	// Empty groups keep Discord's member list waiting for rows forever.
+	// Empty groups keep Discord's member list waiting for rows forever, so a
+	// group is only dropped when nothing is left in it. The header's own count
+	// wins over the rendered rows because the list loads members lazily.
 	const emptyHeaders = new Set<object>()
 	for (const [header, removed] of removedByHeader) {
-		if (membersByHeader.get(header) === removed) emptyHeaders.add(header)
+		if (membersByHeader.get(header) !== removed) continue
+		const count = (header as any)?.count
+		const declared = typeof count === 'number' ? count : removed
+		if (declared <= removed) emptyHeaders.add(header)
 	}
 
 	return {
