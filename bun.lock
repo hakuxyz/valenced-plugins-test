@@ -217,11 +217,11 @@
 
     "@hakuxyz/valenced-dm-mono-font": ["@hakuxyz/valenced-dm-mono-font@workspace:themes/dm-mono"],
 
-    "@hakuxyz/valenced-my-diary-font": ["@hakuxyz/valenced-my-diary-font@workspace:themes/fonts"],
-
     "@hakuxyz/valenced-handwriting-font": ["@hakuxyz/valenced-handwriting-font@workspace:themes/handwriting"],
 
     "@hakuxyz/valenced-my-cat-font": ["@hakuxyz/valenced-my-cat-font@workspace:themes/my-cat"],
+
+    "@hakuxyz/valenced-my-diary-font": ["@hakuxyz/valenced-my-diary-font@workspace:themes/fonts"],
 
     "@hakuxyz/valenced-pure-black-theme": ["@hakuxyz/valenced-pure-black-theme@workspace:themes/pure-black"],
 
@@ -423,7 +423,7 @@
 
     "@valenced/plugin-cli": ["@valenced/plugin-cli@github:Valenced/valenced-plugin-cli#9ea9f9b", { "dependencies": { "@swc/core": "^1.16.2", "fflate": "^0.8.3", "rolldown": "^1.2.7", "typescript": "^7.0.2" }, "peerDependencies": { "@valenced/types": "git+https://github.com/Valenced/valenced-types.git" }, "bin": { "valenced-plugin": "bin/valenced-plugin.js" } }, "Valenced-valenced-plugin-cli-9ea9f9b", "sha512-JxMWaDC/s9mC9n2+H0+x3OsCxjJJKQj3K2DwtOg5BC8SvHhBwJEU3pD9ZBJVfFES4GcA+VjqoRekP4nmREhCnQ=="],
 
-    "@valenced/types": ["@valenced/types@github:Valenced/valenced-types#c67dd72", { "dependencies": { "buffer": "^6.0.3" }, "peerDependencies": { "@gorhom/bottom-sheet": "^5.2.14", "@react-native-clipboard/clipboard": "^1.16.3", "@react-native-community/netinfo": "^12.0.1", "@react-navigation/core": "^7.22.1", "@react-navigation/native": "^7.4.1", "@react-navigation/stack": "^7.11.2", "@shopify/flash-list": "2.3.2", "@types/node": "^26.6.3", "react": "19.2.3", "react-native": "0.86.0", "react-native-gesture-handler": "2.29.0", "react-native-reanimated": "4.6.0", "react-native-safe-area-context": "^5.10.0", "zustand": "^5.0.15" }, "optionalPeers": ["@gorhom/bottom-sheet", "@react-native-clipboard/clipboard", "@react-native-community/netinfo", "@react-navigation/core", "@react-navigation/native", "@react-navigation/stack", "@shopify/flash-list", "@types/node", "react-native-safe-area-context", "zustand"] }, "Valenced-valenced-types-c67dd72", "sha512-TJmYuH/3p5pKXO6CCm1nW2P1YjhoTAVeolJimmJd9HFCVBHvkayl6CgAYdDuCnmkWH7FxKtbGLiMiEygHefvVQ=="],
+    "@valenced/types": ["@valenced/types@github:Valenced/valenced-types#cc8809b", { "dependencies": { "buffer": "^6.0.3" }, "peerDependencies": { "@gorhom/bottom-sheet": "^5.2.14", "@react-native-clipboard/clipboard": "^1.16.3", "@react-native-community/netinfo": "^12.0.1", "@react-navigation/core": "^7.22.1", "@react-navigation/native": "^7.4.1", "@react-navigation/stack": "^7.11.2", "@shopify/flash-list": "2.3.2", "@types/node": "^26.6.3", "react": "19.2.3", "react-native": "0.86.0", "react-native-gesture-handler": "2.29.0", "react-native-reanimated": "4.6.0", "react-native-safe-area-context": "^5.10.0", "zustand": "^5.0.15" }, "optionalPeers": ["@gorhom/bottom-sheet", "@react-native-clipboard/clipboard", "@react-native-community/netinfo", "@react-navigation/core", "@react-navigation/native", "@react-navigation/stack", "@shopify/flash-list", "@types/node", "react-native-safe-area-context", "zustand"] }, "Valenced-valenced-types-cc8809b", "sha512-zVb6Rdt+uLvMyhEXCBMZJ2IrG0upc8UDRQozkr92Qi/k3JVWH370KEzWbK158eqcEKJTw1o9ksmYJfuT1TGXmg=="],
 
     "abort-controller": ["abort-controller@3.0.0", "", { "dependencies": { "event-target-shim": "^5.0.0" } }, "sha512-h8lQ8tacZYnR3vNQTgibj+tODHI5/+l06Au2Pcriv/Gmet0eaj4TwWH41sO9wnHDiQsEj19q0drzdWdeAHtweg=="],
 

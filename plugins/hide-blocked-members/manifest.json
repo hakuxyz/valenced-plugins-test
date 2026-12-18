@@ -4,7 +4,7 @@
 	"name": "Hide Blocked Members",
 	"description": "Hide blocked and optionally ignored users from server and group DM member lists.",
 	"author": "hakuxyz <288539929670189058> (https://github.com/hakuxyz \"GitHub\")",
-	"version": "1.0.1",
+	"version": "1.0.2",
 	"icon": "FriendsIcon",
 	"dependencies": {
 		"valenced.api": {

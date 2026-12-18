@@ -266,7 +266,7 @@ export default function ColorPicker({ value, onChange }: Props) {
 						borderColor: 'rgba(255,255,255,0.2)',
 					}}
 				/>
-				<Design.Text variant="text-sm/medium">
+				<Design.Text variant="body-sm/medium">
 					{currentHex.toUpperCase()}
 				</Design.Text>
 			</View>

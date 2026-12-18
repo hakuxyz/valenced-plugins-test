@@ -98,7 +98,7 @@ export default function SettingsComponent({
 	return (
 		<ScrollView keyboardShouldPersistTaps="handled">
 			<Page>
-				<Text variant="text-md/normal" style={{ marginBottom: 12 }}>
+				<Text variant="body-md/normal" style={{ marginBottom: 12 }}>
 					Pick your colors, then copy the hidden 3y3 text and paste it anywhere
 					into your bio. Other people with this plugin will see the colors on
 					your profile.

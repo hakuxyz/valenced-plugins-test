@@ -111,10 +111,10 @@ function openReloadRequired() {
 		<AlertModal
 			title="Reload Required"
 			content={
-				<Text variant="text-md/medium" color="text-default">
+				<Text variant="body-md/medium" color="text-default">
 					The following plugins require a reload to apply changes:
 					{'\n'}
-					<Text variant="text-md/bold" color="text-default">
+					<Text variant="body-md/semibold" color="text-default">
 						Themes
 					</Text>
 				</Text>
@@ -143,7 +143,7 @@ function openUninstallConfirm(pack: Pack, onConfirm: () => void) {
 		<AlertModal
 			title={`Uninstall ${pack.name}?`}
 			content={
-				<Text variant="text-md/medium" color="text-default">
+				<Text variant="body-md/medium" color="text-default">
 					This deletes the downloaded emoji files from your phone.
 				</Text>
 			}
@@ -326,7 +326,7 @@ export default function SettingsComponent({ api }: Props) {
 		return (
 			<ScrollView keyboardShouldPersistTaps="handled">
 				<Page>
-					<Text variant="text-md/normal">
+					<Text variant="body-md/normal">
 						The Themes API is not available. Enable or install the Valenced
 						Themes API plugin to use emoji packs.
 					</Text>
@@ -350,10 +350,10 @@ export default function SettingsComponent({ api }: Props) {
 						/>
 
 						<Stack spacing={4}>
-							<Text variant="heading-lg/bold" color="text-strong">
+							<Text variant="heading-lg/semibold" color="text-strong">
 								{activeCategory.name}
 							</Text>
-							<Text variant="text-sm/normal" color="text-muted">
+							<Text variant="body-sm/normal" color="text-muted">
 								{`${activeCategory.packs.length} pack${
 									activeCategory.packs.length === 1 ? '' : 's'
 								} - previewed below`}
@@ -361,7 +361,7 @@ export default function SettingsComponent({ api }: Props) {
 						</Stack>
 
 						{error && (
-							<Text variant="text-sm/normal" style={{ color: '#ff4444' }}>
+							<Text variant="body-sm/normal" style={{ color: '#ff4444' }}>
 								{error}
 							</Text>
 						)}
@@ -427,7 +427,7 @@ export default function SettingsComponent({ api }: Props) {
 												label={pack.name}
 												subLabel={
 													<Stack spacing={6}>
-														<Text variant="text-sm/normal" color="text-muted">
+														<Text variant="body-sm/normal" color="text-muted">
 															{`${size}${status}`}
 														</Text>
 														<PreviewStrip packId={pack.id} />
@@ -465,7 +465,7 @@ export default function SettingsComponent({ api }: Props) {
 				) : (
 					<Stack spacing={24}>
 						{error && (
-							<Text variant="text-sm/normal" style={{ color: '#ff4444' }}>
+							<Text variant="body-sm/normal" style={{ color: '#ff4444' }}>
 								{error}
 							</Text>
 						)}
@@ -497,7 +497,7 @@ export default function SettingsComponent({ api }: Props) {
 							))}
 						</TableRowGroup>
 
-						<Text variant="text-sm/normal" color="text-muted">
+						<Text variant="body-sm/normal" color="text-muted">
 							Packs are downloaded only when you pick one. The size is shown on
 							every row, with a preview of that pack's emoji.
 						</Text>

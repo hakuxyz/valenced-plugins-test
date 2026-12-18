@@ -1800,13 +1800,13 @@ const bundleExports = {}
 						style: { flexDirection: `row` },
 						children: [
 							/*#__PURE__*/ (0, t.jsx)(i, {
-								variant: `text-sm/normal`,
+								variant: `body-sm/normal`,
 								color: `text-muted`,
 								style: { width: 14 },
 								children: `•`,
 							}),
 							/*#__PURE__*/ (0, t.jsx)(i, {
-								variant: `text-sm/normal`,
+								variant: `body-sm/normal`,
 								color: `text-muted`,
 								style: { flex: 1 },
 								children: e,
@@ -1858,7 +1858,7 @@ const bundleExports = {}
 										style: { gap: 4 },
 										children: [
 											/*#__PURE__*/ (0, t.jsx)(d, {
-												variant: `text-sm/semibold`,
+												variant: `body-sm/semibold`,
 												color: `text-default`,
 												children: We(e),
 											}),
@@ -1870,7 +1870,7 @@ const bundleExports = {}
 							),
 							g > 0
 								? /*#__PURE__*/ (0, t.jsxs)(d, {
-										variant: `text-sm/normal`,
+										variant: `body-sm/normal`,
 										color: `text-muted`,
 										children: [
 											`And `,
@@ -1966,7 +1966,7 @@ const bundleExports = {}
 							children: [
 								/*#__PURE__*/ (0, t.jsxs)(o, {
 									color: `text-muted`,
-									variant: `text-sm/normal`,
+									variant: `body-sm/normal`,
 									children: [
 										`Every version of `,
 										d.name,

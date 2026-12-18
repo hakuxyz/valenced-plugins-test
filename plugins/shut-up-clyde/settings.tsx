@@ -19,7 +19,7 @@ export default function SettingsComponent({
 	return (
 		<ScrollView>
 			<Page>
-				<Text variant="text-md/normal" style={{ marginBottom: 12 }}>
+				<Text variant="body-md/normal" style={{ marginBottom: 12 }}>
 					Block Clyde error messages and remove common Nitro upsell prompts and
 					popups.
 				</Text>
@@ -67,7 +67,7 @@ export default function SettingsComponent({
 					/>
 				</TableRowGroup>
 
-				<Text variant="text-xs/normal" style={{ opacity: 0.6, marginTop: 12 }}>
+				<Text variant="body-xs/normal" style={{ opacity: 0.6, marginTop: 12 }}>
 					Some prompts depend on the Discord version. Reload the affected screen
 					if a prompt stays visible.
 				</Text>

@@ -19,7 +19,7 @@ export default function SettingsComponent({
 	return (
 		<ScrollView>
 			<Page>
-				<Text variant="text-md/normal" style={{ marginBottom: 12 }}>
+				<Text variant="body-md/normal" style={{ marginBottom: 12 }}>
 					Remove the large message header and show the username inline with the
 					message content.
 				</Text>
@@ -74,7 +74,7 @@ export default function SettingsComponent({
 					/>
 				</TableRowGroup>
 
-				<Text variant="text-xs/normal" style={{ opacity: 0.6, marginTop: 12 }}>
+				<Text variant="body-xs/normal" style={{ opacity: 0.6, marginTop: 12 }}>
 					Changes apply to newly rendered messages. Reload the channel if old
 					messages keep their previous layout.
 				</Text>

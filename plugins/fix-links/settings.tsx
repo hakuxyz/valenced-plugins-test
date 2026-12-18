@@ -110,7 +110,7 @@ export default function SettingsComponent({
 
 	const helper = (text: string) => (
 		<View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
-			<Text variant="text-xs/normal" style={{ opacity: 0.6 }}>
+			<Text variant="body-xs/normal" style={{ opacity: 0.6 }}>
 				{text}
 			</Text>
 		</View>
@@ -158,7 +158,7 @@ export default function SettingsComponent({
 	return (
 		<ScrollView keyboardShouldPersistTaps="handled">
 			<Page>
-				<Text variant="text-md/normal" style={{ marginBottom: 12 }}>
+				<Text variant="body-md/normal" style={{ marginBottom: 12 }}>
 					Rewrite social media links before you send or edit a message. Each
 					platform has its own switch and its own replacement link. Tap a
 					category name to fold it away.

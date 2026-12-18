@@ -25,7 +25,7 @@ export default function SettingsComponent({
 	return (
 		<ScrollView>
 			<Page>
-				<Text variant="text-md/normal" style={{ marginBottom: 12 }}>
+				<Text variant="body-md/normal" style={{ marginBottom: 12 }}>
 					Locally show the original Nitro badge icon and optionally affect
 					Nitro-related areas like Your badges.
 				</Text>
@@ -76,7 +76,7 @@ export default function SettingsComponent({
 					/>
 				</TableRadioGroup>
 
-				<Text variant="text-xs/normal" style={{ opacity: 0.6, marginTop: 12 }}>
+				<Text variant="body-xs/normal" style={{ opacity: 0.6, marginTop: 12 }}>
 					Changes are local only and depend on the badge/profile data Discord
 					provides to the client.
 				</Text>

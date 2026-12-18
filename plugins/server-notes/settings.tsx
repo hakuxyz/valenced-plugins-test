@@ -124,11 +124,11 @@ function EditNote({
 	return (
 		<TableRowGroup title={initial ? 'Edit server note' : 'Add server note'}>
 			<View style={{ paddingHorizontal: 16, paddingVertical: 8 }}>
-				<Text variant="text-md/semibold" style={{ marginBottom: 2 }}>
+				<Text variant="body-md/semibold" style={{ marginBottom: 2 }}>
 					{name}
 				</Text>
 				<Text
-					variant="text-xs/normal"
+					variant="body-xs/normal"
 					style={{ opacity: 0.6, marginBottom: 10 }}
 				>
 					{guildId}
@@ -143,10 +143,10 @@ function EditNote({
 					}}
 				>
 					<ColorDot color={color} size={24} />
-					<Text variant="text-sm/medium">{colorLabel(color)}</Text>
+					<Text variant="body-sm/medium">{colorLabel(color)}</Text>
 				</View>
 
-				<Text variant="text-sm/semibold" style={{ marginBottom: 4 }}>
+				<Text variant="body-sm/semibold" style={{ marginBottom: 4 }}>
 					Preset colors
 				</Text>
 				<PresetPicker
@@ -156,7 +156,7 @@ function EditNote({
 					}}
 				/>
 
-				<Text variant="text-sm/semibold" style={{ marginTop: 12 }}>
+				<Text variant="body-sm/semibold" style={{ marginTop: 12 }}>
 					Custom color
 				</Text>
 				<View style={{ marginTop: 6, marginBottom: 4 }}>
@@ -232,7 +232,7 @@ function GuildPicker({
 					))}
 					{guilds.length === 0 ? (
 						<View style={{ padding: 16 }}>
-							<Text variant="text-sm/normal" style={{ opacity: 0.7 }}>
+							<Text variant="body-sm/normal" style={{ opacity: 0.7 }}>
 								No servers found.
 							</Text>
 						</View>
@@ -291,7 +291,7 @@ export default function SettingsComponent({
 		<ScrollView keyboardShouldPersistTaps="handled">
 			<Page>
 				{!editingId && !adding ? (
-					<Text variant="text-md/normal" style={{ marginBottom: 12 }}>
+					<Text variant="body-md/normal" style={{ marginBottom: 12 }}>
 						Add notes and color tags to servers to keep track of them.
 					</Text>
 				) : null}
@@ -320,7 +320,7 @@ export default function SettingsComponent({
 						<TableRowGroup title="Server notes">
 							{entries.length === 0 ? (
 								<View style={{ padding: 16 }}>
-									<Text variant="text-sm/normal" style={{ opacity: 0.7 }}>
+									<Text variant="body-sm/normal" style={{ opacity: 0.7 }}>
 										No notes yet. Add one from here or from a server's menu.
 									</Text>
 								</View>
@@ -351,7 +351,7 @@ export default function SettingsComponent({
 							/>
 						</View>
 						<View style={{ paddingHorizontal: 16, paddingTop: 16 }}>
-							<Text variant="text-xs/normal" style={{ opacity: 0.6 }}>
+							<Text variant="body-xs/normal" style={{ opacity: 0.6 }}>
 								Notes and tags are stored locally on this device.
 							</Text>
 						</View>

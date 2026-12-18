@@ -25,7 +25,7 @@ export default function SettingsComponent({
 	return (
 		<ScrollView>
 			<Page>
-				<Text variant="text-md/normal" style={{ marginBottom: 12 }}>
+				<Text variant="body-md/normal" style={{ marginBottom: 12 }}>
 					Undo and redo for the message box, so a stray edit never loses what
 					you already typed.
 				</Text>
@@ -102,7 +102,7 @@ export default function SettingsComponent({
 								}
 							/>
 							<View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
-								<Text variant="text-xs/normal" style={{ opacity: 0.6 }}>
+								<Text variant="body-xs/normal" style={{ opacity: 0.6 }}>
 									0 sits directly above the message box. Higher values move the
 									buttons further up, up to {RAISE_LIMIT} px.
 								</Text>

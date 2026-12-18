@@ -18,7 +18,7 @@ export default function SettingsComponent({
 	return (
 		<ScrollView>
 			<Page>
-				<Text variant="text-md/normal" style={{ marginBottom: 12 }}>
+				<Text variant="body-md/normal" style={{ marginBottom: 12 }}>
 					A little cat that follows your touches around the app, like the Oneko
 					plugin for desktop.
 				</Text>

@@ -38,7 +38,7 @@ function glyphIcon(label: string) {
 		const color = style?.tintColor ?? style?.color
 		return (
 			<Text
-				variant="text-md/semibold"
+				variant="body-md/semibold"
 				style={[
 					{ fontSize: 20, lineHeight: 24, textAlign: 'center' },
 					color ? { color } : null,
@@ -174,7 +174,7 @@ function Button({
 			]}
 		>
 			<Text
-				variant="text-sm/semibold"
+				variant="body-sm/semibold"
 				style={[
 					styles.glyph,
 					{ fontSize: metrics.fontSize, lineHeight: metrics.lineHeight },

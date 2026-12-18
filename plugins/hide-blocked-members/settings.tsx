@@ -18,7 +18,7 @@ export default function SettingsComponent({
 	return (
 		<ScrollView>
 			<Page>
-				<Text variant="text-md/normal" style={{ marginBottom: 12 }}>
+				<Text variant="body-md/normal" style={{ marginBottom: 12 }}>
 					Hide users you have blocked or ignored from server and group DM member
 					lists. Other people still see them normally.
 				</Text>
