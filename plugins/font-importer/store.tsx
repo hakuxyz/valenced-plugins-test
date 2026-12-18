@@ -1,7 +1,9 @@
 import { FileModule } from '@valenced/discord/native'
 import { rm } from '@valenced/modules/native/fs'
 import { pluginStorageDirFor } from '@valenced/plugins/constants'
-import { Alert, NativeModules } from 'react-native'
+import { AlertActionCreators } from '@valenced/discord/actions'
+import { Design } from '@valenced/discord/design'
+import { BundleUpdaterManager } from '@valenced/discord/native'
 import {
 	fileNameFromSource,
 	fontExtension,
@@ -132,21 +134,43 @@ async function downloadSource(source: string) {
 
 
 
-function restartApp() {
-	const bundle = (NativeModules as any).BundleUpdaterManager
-	if (bundle?.reload) return bundle.reload()
-	const dev = (NativeModules as any).DevSettings
-	if (dev?.reload) return dev.reload()
+const { AlertActionButton, AlertModal, Text } = Design
+const ImportAlertKey = 'FontImporterReloadAfterImport'
+const RemoveAlertKey = 'FontImporterReloadAfterRemove'
+
+function openRestartAlert(key: string, title: string, body: string) {
+	AlertActionCreators.openAlert(
+		key,
+		<AlertModal
+			title={title}
+			content={
+				<Text variant="body-md/medium" color="text-default">
+					{body}
+				</Text>
+			}
+			actions={
+				<>
+					<AlertActionButton
+						variant="destructive"
+						text="Reload"
+						onPress={() => BundleUpdaterManager.reload()}
+					/>
+					<AlertActionButton
+						variant="secondary"
+						text="Not now"
+						onPress={() => AlertActionCreators.dismissAlert(key)}
+					/>
+				</>
+			}
+		/>,
+	)
 }
 
 function confirmRestart(name: string) {
-	Alert.alert(
-		'Font imported',
-		`${name} was saved. Restart to apply it in Themes > Fonts.`,
-		[
-			{ text: 'Later', style: 'cancel' },
-			{ text: 'Restart', onPress: restartApp },
-		],
+	openRestartAlert(
+		ImportAlertKey,
+		'Reload Required',
+		`${name} was imported. Reload to apply it in Themes > Fonts.`,
 	)
 }
 
@@ -298,16 +322,24 @@ export async function importFont(input: { name: string; source: string }) {
 	return entry
 }
 
+export async function clearLogs() {
+	if (!storage) throw new Error('Plugin is not ready')
+	await storage.set({ logs: [] })
+}
+
 export async function removeFont(id: string) {
 	if (!storage) throw new Error('Plugin is not ready')
 	const current = await storage.get()
 	const entry = current.fonts?.[id]
-	const { [id]: _, ...rest } = current.fonts ?? {}
-	await storage.set({ fonts: rest })
+	if (!entry) throw new Error('Font not found')
+
+	const fonts = { ...(current.fonts ?? {}) }
+	delete fonts[id]
+	await storage.set({ fonts })
 
 	const paths = new Set<string>()
-	if (entry?.file) paths.add(entry.file)
-	for (const file of Object.values(entry?.files ?? {})) paths.add(file)
+	if (entry.file) paths.add(entry.file)
+	for (const file of Object.values(entry.files ?? {})) paths.add(file)
 	for (const path of paths) {
 		try {
 			await rm(path)
@@ -317,13 +349,10 @@ export async function removeFont(id: string) {
 		await rm(`${fontDir()}/${id}`)
 	} catch {}
 
-	await logInfo(`Removed ${entry?.name ?? id}`)
-	Alert.alert(
-		'Font removed',
-		`${entry?.name ?? 'Font'} was removed. Restart to fully apply the change.`,
-		[
-			{ text: 'Later', style: 'cancel' },
-			{ text: 'Restart', onPress: restartApp },
-		],
+	await logInfo(`Removed ${entry.name}`)
+	openRestartAlert(
+		RemoveAlertKey,
+		'Reload Required',
+		`${entry.name} was removed. Reload to fully apply the change.`,
 	)
 }

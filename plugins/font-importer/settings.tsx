@@ -3,7 +3,7 @@ import { ToastActionCreators } from '@valenced/discord/actions'
 import { Design } from '@valenced/discord/design'
 import { useMemo, useState } from 'react'
 import { Pressable, ScrollView, View } from 'react-native'
-import { importFont, logError, removeFont } from './store'
+import { clearLogs, importFont, logError, removeFont } from './store'
 import type { LogEntry, Storage } from './shared'
 
 const { Button, TableRow, TableRowGroup, Text, TextInput } = Design
@@ -86,9 +86,6 @@ export default function SettingsComponent({ api }: any) {
 	async function onRemove(id: string, fontName: string) {
 		try {
 			await removeFont(id)
-			ToastActionCreators.open(`font-importer-remove-${id}`, {
-				text: `${fontName} removed. Restart to fully apply changes.`,
-			})
 		} catch (e) {
 			const message = e instanceof Error ? e.message : String(e)
 			await logError(message)
@@ -112,15 +109,18 @@ export default function SettingsComponent({ api }: any) {
 						onPress={() => setShowLogs(v => !v)}
 						trailing={<Text variant="body-sm/medium">{showLogs ? '▲' : '▼'}</Text>}
 					/>
-					{showLogs
-						? logs.slice(0, 30).map((entry: LogEntry) => (
+					{showLogs ? (
+						<View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 10 }}>
+							<Button text="Clear logs" onPress={() => clearLogs().catch(() => {})} />
+							{logs.slice(0, 30).map((entry: LogEntry) => (
 								<TableRow
 									key={entry.id}
 									label={`${entry.level === 'error' ? 'Error' : 'Info'}: ${entry.message}`}
 									subLabel={fmtTime(entry.at)}
 								/>
-							))
-						: null}
+							))}
+						</View>
+					) : null}
 				</TableRowGroup>
 
 				<View style={{ height: 12 }} />
