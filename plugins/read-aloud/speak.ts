@@ -1,4 +1,3 @@
-import { getNativeModule } from '@valenced/modules/native'
 import { NativeModules, TurboModuleRegistry } from 'react-native'
 import { cleanForSpeech } from './shared'
 
@@ -17,22 +16,52 @@ function asSpeaker(name: string, mod: any): Speaker | undefined {
 	}
 }
 
-// Discord may or may not ship a speech module, so try the known names.
+function speechScore(name: string): number {
+	if (/texttospeech/i.test(name)) return 3
+	if (/speech|tts/i.test(name)) return 2
+	if (/voice|talk|say/i.test(name)) return 1
+	return 0
+}
+
+/** Native modules with a speak method that were found on the last probe. */
+export let lastProbe: string[] = []
+
+// Discord ships no documented speech module, so check every native module
+// that looks like it could speak instead of trusting a fixed name list.
 export function findSpeaker(): Speaker | undefined {
-	const loads: Array<[string, () => any]> = [
-		['TextToSpeech', () => NativeModules.TextToSpeech],
-		['TextToSpeech', () => TurboModuleRegistry.get('TextToSpeech')],
-		['TextToSpeech', () => getNativeModule('TextToSpeech')],
-		['ExpoSpeech', () => NativeModules.ExpoSpeech],
-		['ExpoSpeech', () => TurboModuleRegistry.get('ExpoSpeech')],
-	]
-	for (const [name, load] of loads) {
+	lastProbe = []
+	const found: Array<[number, Speaker]> = []
+
+	const names = (() => {
 		try {
-			const speaker = asSpeaker(name, load())
-			if (speaker) return speaker
+			return Object.keys(NativeModules ?? {})
+		} catch {
+			return []
+		}
+	})()
+	for (const name of names) {
+		let mod: any
+		try {
+			mod = (NativeModules as any)[name]
+		} catch {
+			continue
+		}
+		const speaker = asSpeaker(name, mod)
+		if (!speaker) continue
+		lastProbe.push(name)
+		found.push([speechScore(name), speaker])
+	}
+
+	// named lookups still help when the module proxy hides the key
+	for (const name of ['TextToSpeech', 'Speech', 'SpeechModule', 'ExpoSpeech']) {
+		try {
+			const speaker = asSpeaker(name, TurboModuleRegistry.get(name as any))
+			if (speaker) found.push([speechScore(name), speaker])
 		} catch {}
 	}
-	return undefined
+
+	found.sort((a, b) => b[0] - a[0])
+	return found[0]?.[1]
 }
 
 let current: Speaker | undefined

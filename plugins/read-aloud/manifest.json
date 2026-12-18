@@ -4,7 +4,7 @@
 	"name": "Read Aloud",
 	"description": "Read incoming messages out loud, like Discord TTS on PC.",
 	"author": "hakuxyz <288539929670189058> (https://github.com/hakuxyz \"GitHub\")",
-	"version": "1.0.0-debug",
+	"version": "1.0.1",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"
