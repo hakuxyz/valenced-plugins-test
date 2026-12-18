@@ -1,9 +1,10 @@
 import Page from '@valenced/components/Page'
 import { ToastActionCreators } from '@valenced/discord/actions'
 import { Design } from '@valenced/discord/design'
-import { ScrollView } from 'react-native'
+import { Clipboard } from '@valenced/externals/react-native-clipboard'
+import { NativeModules, ScrollView } from 'react-native'
 import { DefaultSettings } from './shared'
-import { speak, stopSpeaking } from './speak'
+import { lastProbe, speak, stopSpeaking } from './speak'
 import type { PluginSettingsComponent } from '@valenced/plugins/types'
 import type { ComponentProps } from 'react'
 import type { Settings } from './shared'
@@ -27,6 +28,13 @@ export default function SettingsComponent({
 		toast('Testing voice...')
 		const result = await speak('Hello, this is a read aloud test.')
 		toast(`Voice: ${result}`)
+	}
+
+	// handy when a voice test fails: shows what the app actually ships
+	const copyModules = async () => {
+		const names = Object.keys(NativeModules ?? {}).sort()
+		await Clipboard.setString(names.join('\n'))
+		toast(`Copied ${names.length} module names`)
 	}
 
 	return (
@@ -55,6 +63,16 @@ export default function SettingsComponent({
 					onPress={() => void test()}
 				/>
 				<Button text="Stop" variant="secondary" onPress={stopSpeaking} />
+				<Button
+					text="Copy native module list"
+					variant="secondary"
+					onPress={() => void copyModules()}
+				/>
+				<Text variant="body-sm/normal" style={{ opacity: 0.6, marginTop: 12 }}>
+					{lastProbe.length
+						? `Speech modules: ${lastProbe.join(', ')}`
+						: 'No speech module found yet. Copy the module list if the voice test fails.'}
+				</Text>
 			</Page>
 		</ScrollView>
 	)

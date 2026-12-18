@@ -1,4 +1,8 @@
-import { NativeModules, TurboModuleRegistry } from 'react-native'
+import {
+	AccessibilityInfo,
+	NativeModules,
+	TurboModuleRegistry,
+} from 'react-native'
 import { cleanForSpeech } from './shared'
 
 type Speaker = {
@@ -70,7 +74,14 @@ export async function speak(text: string): Promise<string> {
 	const clean = cleanForSpeech(text)
 	if (!clean) return 'nothing to read'
 	const speaker = findSpeaker()
-	if (!speaker) return 'no speech module found'
+	if (!speaker) {
+		// speaks only while a screen reader like TalkBack is on
+		try {
+			AccessibilityInfo.announceForAccessibility(clean)
+			return 'announced to screen reader'
+		} catch {}
+		return 'no speech module found'
+	}
 	try {
 		await speaker.stop?.()
 	} catch {}

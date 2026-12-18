@@ -1,4 +1,5 @@
 import { onFluxEventDispatched, Stores } from '@valenced/discord/flux'
+import { patchMessageActionSheet } from './menu'
 import SettingsComponent from './settings'
 import { DefaultSettings } from './shared'
 import { speak, stopSpeaking } from './speak'
@@ -14,8 +15,9 @@ function store(name: string): any {
 
 export default plugin<{ jsonStorage: Settings }>({
 	jsonStorage: { load: true, default: DefaultSettings },
-	start({ cleanup, jsonStorage }) {
+	start({ cleanup, jsonStorage, plugin }) {
 		cleanup(stopSpeaking)
+		cleanup(patchMessageActionSheet(error => plugin.reportError(String(error))))
 		cleanup(
 			onFluxEventDispatched('MESSAGE_CREATE', (payload: any) => {
 				try {
