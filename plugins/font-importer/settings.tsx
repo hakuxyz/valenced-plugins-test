@@ -1,12 +1,22 @@
 import Page from '@valenced/components/Page'
-import { ToastActionCreators } from '@valenced/discord/actions'
+import { AlertActionCreators, ToastActionCreators } from '@valenced/discord/actions'
 import { Design } from '@valenced/discord/design'
+import { BundleUpdaterManager } from '@valenced/discord/native'
 import { useMemo, useState } from 'react'
-import { Pressable, ScrollView, View } from 'react-native'
+import { ScrollView, View } from 'react-native'
 import { clearLogs, importFont, logError, removeFont } from './store'
 import type { LogEntry, Storage } from './shared'
 
-const { Button, TableRow, TableRowGroup, Text, TextInput } = Design
+const {
+	AlertActionButton,
+	AlertModal,
+	Button,
+	ContextMenu,
+	TableRow,
+	TableRowGroup,
+	Text,
+	TextInput,
+} = Design
 
 function fmtTime(ts: number) {
 	try {
@@ -16,32 +26,14 @@ function fmtTime(ts: number) {
 	}
 }
 
-function SmallButton({
-	label,
-	onPress,
-	danger,
-}: {
-	label: string
-	onPress: () => void
-	danger?: boolean
-}) {
-	return (
-		<Pressable
-			onPress={onPress}
-			style={{
-				paddingHorizontal: 10,
-				paddingVertical: 6,
-				borderRadius: 8,
-				borderWidth: 1,
-				borderColor: danger ? 'rgba(237,66,69,0.5)' : 'rgba(255,255,255,0.16)',
-				marginLeft: 8,
-			}}
-		>
-			<Text variant="body-sm/medium" style={danger ? { color: '#ed4245' } : undefined}>
-				{label}
-			</Text>
-		</Pressable>
-	)
+function reloadApp() {
+	try {
+		BundleUpdaterManager.reload()
+	} catch (e) {
+		ToastActionCreators.open('font-importer-reload-error', {
+			text: `Reload failed: ${String(e)}`,
+		})
+	}
 }
 
 export default function SettingsComponent({ api }: any) {
@@ -93,6 +85,38 @@ export default function SettingsComponent({ api }: any) {
 		}
 	}
 
+	function openRemoveConfirm(id: string, fontName: string) {
+		const key = `font-importer-remove-${id}`
+		AlertActionCreators.openAlert(
+			key,
+			<AlertModal
+				title="Remove font"
+				content={
+					<Text variant="body-md/medium" color="text-default">
+						{`Remove ${fontName}?`}
+					</Text>
+				}
+				actions={
+					<>
+						<AlertActionButton
+							variant="destructive"
+							text="Remove"
+							onPress={() => {
+								AlertActionCreators.dismissAlert(key)
+								void onRemove(id, fontName)
+							}}
+						/>
+						<AlertActionButton
+							variant="secondary"
+							text="Cancel"
+							onPress={() => AlertActionCreators.dismissAlert(key)}
+						/>
+					</>
+				}
+			/>,
+		)
+	}
+
 	return (
 		<ScrollView keyboardShouldPersistTaps="handled">
 			<Page>
@@ -123,8 +147,6 @@ export default function SettingsComponent({ api }: any) {
 
 				<View style={{ height: 12 }} />
 
-
-
 				<TableRowGroup title="Import font URL">
 					<View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 10 }}>
 						<TextInput
@@ -152,18 +174,30 @@ export default function SettingsComponent({ api }: any) {
 						</View>
 					) : (
 						fonts.map(font => (
-							<TableRow
+							<ContextMenu
 								key={font.id}
-								label={font.name}
-								subLabel={`${font.source}\n${fmtTime(font.createdAt)}`}
-								trailing={
-									<SmallButton
-										label="Remove"
-										danger
-										onPress={() => onRemove(font.id, font.name)}
+								title={font.name}
+								triggerOnLongPress
+								items={[
+									{
+										label: 'Reload',
+										action: () => reloadApp(),
+									},
+									{
+										label: 'Remove',
+										variant: 'destructive',
+										action: () => openRemoveConfirm(font.id, font.name),
+									},
+								]}
+							>
+								{props => (
+									<TableRow
+										{...(props as any)}
+										label={font.name}
+										subLabel={`${font.source}\n${fmtTime(font.createdAt)}`}
 									/>
-								}
-							/>
+								)}
+							</ContextMenu>
 						))
 					)}
 				</TableRowGroup>
