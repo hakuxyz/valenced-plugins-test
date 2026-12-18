@@ -107,7 +107,8 @@ export default plugin<{ jsonStorage: Settings }>({
 
 		cleanup(
 			onFluxEventDispatched('MESSAGE_CREATE', evt => {
-				if (!jsonStorage.cache?.enabled) return evt
+				if (!jsonStorage.cache?.enabled || !jsonStorage.cache?.cleanIncoming)
+					return evt
 				const msg = evt?.message
 				if (msg?.content) msg.content = cleanString(msg.content)
 				return evt
