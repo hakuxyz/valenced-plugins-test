@@ -66,7 +66,7 @@ const TRACKING_PARAMS = [
 ]
 
 const TRACKING_RE = new RegExp(
-	`([?&])(${TRACKING_PARAMS.join('|')})=[^&\\s]*`,
+	`([?&])(${TRACKING_PARAMS.join('|')})=[^&\\s#]*`,
 	'gi',
 )
 const TRAILING_QS = /[?&](?=\s|$)/
@@ -75,6 +75,7 @@ function cleanUrl(text: string) {
 	return text
 		.replace(TRACKING_RE, '$1')
 		.replace(/([?&])+/g, m => m[0])
+		.replace(/&(?=#)/g, '')
 		.replace(TRAILING_QS, '')
 		.replace(/\?#/, '#')
 }
