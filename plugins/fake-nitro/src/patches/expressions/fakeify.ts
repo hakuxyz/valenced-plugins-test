@@ -2,6 +2,7 @@ import { Stores } from '@valenced/discord/flux'
 import { getModuleWithImportedPath } from '@valenced/discord/utils/modules/finders'
 import { getModules } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
+import { getInitializedModuleExports } from '@valenced/modules/metro'
 import { instead } from '@valenced/patcher'
 import { canActuallyUse, ProductCatalog } from '../..'
 import { promptNoPermissionsContinueAnyway } from '../../components/NoPermissionsAlert'
@@ -51,13 +52,14 @@ function patchEmojiPicker({
 					? exports
 					: null
 		if (!target || seen.has(target)) return
-		seen.add(target)
-		EmojiUtilsTarget = target
 
 		const [EmojiConstants] = lookupModuleWithImportedPath<EmojiConstants>(
 			'modules/emojis/EmojiConstants.tsx',
 		)
 		if (!EmojiConstants) return
+
+		seen.add(target)
+		EmojiUtilsTarget = target
 
 		const ALLOWED_INTENTIONS = new Set([
 			EmojiConstants.EmojiIntention.CHAT,
@@ -124,8 +126,20 @@ function patchEmojiPicker({
 		)
 	}
 
+	const metroModules = (globalThis as any).__r?.getModules?.()
+	if (metroModules) {
+		for (const [id] of metroModules) {
+			const exports = getInitializedModuleExports(id)
+			if (exports) patchEmojiUtils(exports)
+		}
+	}
+
 	cleanup(
 		getModuleWithImportedPath<any>('utils/EmojiUtils.tsx', patchEmojiUtils),
+		getModuleWithImportedPath<any>(
+			'utils/EmojiUtilsPlatformed.native.tsx',
+			patchEmojiUtils,
+		),
 		getModules(withProps('getEmojiUnavailableReason'), patchEmojiUtils),
 	)
 }
