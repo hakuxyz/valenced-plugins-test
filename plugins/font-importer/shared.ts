@@ -3,6 +3,7 @@ export interface FontEntry {
 	name: string
 	source: string
 	file: string
+	files?: Record<string, string>
 	createdAt: number
 }
 
@@ -64,6 +65,33 @@ export function fontFamilies(path: string) {
 	families['SourceCodePro'] = variants(400)
 	families['SourceCodePro-Normal'] = variants(400)
 	families['SourceCodePro-Bold'] = variants(700)
+
+	return families
+}
+
+export function fontFamiliesFromFiles(files: Record<string, string>) {
+	const families: Record<string, any[]> = {}
+	const weights: Record<string, number> = {
+		Normal: 400,
+		Medium: 500,
+		Semibold: 600,
+		SemiBold: 600,
+		Bold: 700,
+		ExtraBold: 800,
+		Black: 900,
+	}
+
+	for (const [name, path] of Object.entries(files)) {
+		const italic = name.endsWith('Italic') && name !== 'Italic'
+		const family = italic ? name.slice(0, -'Italic'.length) : name
+		const style = family.slice(family.lastIndexOf('-') + 1)
+		const variant = {
+			path,
+			weight: weights[style] ?? 400,
+			italic,
+		}
+		;(families[family] ??= []).push(variant)
+	}
 
 	return families
 }

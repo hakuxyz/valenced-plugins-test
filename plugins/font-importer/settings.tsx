@@ -3,7 +3,7 @@ import { ToastActionCreators } from '@valenced/discord/actions'
 import { Design } from '@valenced/discord/design'
 import { useMemo, useState } from 'react'
 import { Pressable, ScrollView, View } from 'react-native'
-import { importFont, logError, removeFont } from './store'
+import { importFont, importFontManifest, logError, removeFont } from './store'
 import type { LogEntry, Storage } from './shared'
 
 const { Button, TableRow, TableRowGroup, Text, TextInput } = Design
@@ -59,16 +59,43 @@ export default function SettingsComponent({ api }: any) {
 	)
 	const logs = data?.logs ?? []
 	const [name, setName] = useState('')
-	const [source, setSource] = useState('')
+	const [fontUrl, setFontUrl] = useState('')
+	const [manifestUrl, setManifestUrl] = useState('')
 	const [busy, setBusy] = useState(false)
 	const [showLogs, setShowLogs] = useState(false)
 
-	async function onImport() {
-		const value = source.trim()
+	async function onImportManifest() {
+		const value = manifestUrl.trim()
 		if (!value) {
 			ToastActionCreators.open({
-				key: 'font-importer-missing',
-				content: 'Enter a font URL or local file path',
+				key: 'font-importer-missing-manifest',
+				content: 'Enter a manifest URL',
+			})
+			return
+		}
+
+		setBusy(true)
+		try {
+			await importFontManifest(value)
+			setManifestUrl('')
+		} catch (e) {
+			const message = e instanceof Error ? e.message : String(e)
+			await logError(message)
+			ToastActionCreators.open({
+				key: 'font-importer-manifest-error',
+				content: `Import failed: ${message}`,
+			})
+		} finally {
+			setBusy(false)
+		}
+	}
+
+	async function onImportFont() {
+		const value = fontUrl.trim()
+		if (!value) {
+			ToastActionCreators.open({
+				key: 'font-importer-missing-url',
+				content: 'Enter a font URL',
 			})
 			return
 		}
@@ -77,7 +104,7 @@ export default function SettingsComponent({ api }: any) {
 		try {
 			await importFont({ name, source: value })
 			setName('')
-			setSource('')
+			setFontUrl('')
 		} catch (e) {
 			const message = e instanceof Error ? e.message : String(e)
 			await logError(message)
@@ -111,7 +138,8 @@ export default function SettingsComponent({ api }: any) {
 		<ScrollView keyboardShouldPersistTaps="handled">
 			<Page>
 				<Text variant="body-md/normal" style={{ marginBottom: 12 }}>
-					Import fonts from a URL or a local .ttf path and use them in Themes.
+					Import fonts from a manifest URL or a direct font URL and use them in
+					Themes.
 				</Text>
 
 				<TableRowGroup title="Logs">
@@ -138,7 +166,25 @@ export default function SettingsComponent({ api }: any) {
 
 				<View style={{ height: 12 }} />
 
-				<TableRowGroup title="Import font">
+				<TableRowGroup title="Import from manifest">
+					<View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 10 }}>
+						<TextInput
+							label="Manifest URL or file path"
+							placeholder="https://example.com/font-pack.json or /sdcard/Download/font.json"
+							value={manifestUrl}
+							onChange={setManifestUrl}
+						/>
+						<Button
+							text={busy ? 'Importing...' : 'Upload from file'}
+							onPress={onImportManifest}
+							disabled={busy}
+						/>
+					</View>
+				</TableRowGroup>
+
+				<View style={{ height: 12 }} />
+
+				<TableRowGroup title="Import font URL">
 					<View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 10 }}>
 						<TextInput
 							label="Font name"
@@ -147,14 +193,14 @@ export default function SettingsComponent({ api }: any) {
 							onChange={setName}
 						/>
 						<TextInput
-							label="Font URL or file path"
-							placeholder="https://example.com/font.ttf or /sdcard/Download/font.ttf"
-							value={source}
-							onChange={setSource}
+							label="Font URL"
+							placeholder="https://example.com/font.ttf"
+							value={fontUrl}
+							onChange={setFontUrl}
 						/>
 						<Button
 							text={busy ? 'Importing...' : 'Import font'}
-							onPress={onImport}
+							onPress={onImportFont}
 							disabled={busy}
 						/>
 					</View>
