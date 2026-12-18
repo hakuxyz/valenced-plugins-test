@@ -160,6 +160,10 @@ export default function SettingsComponent({ api }: any) {
 							onPress={onImportFont}
 							disabled={busy}
 						/>
+						<Text variant="body-sm/normal" color="text-muted" style={{ opacity: 0.7 }}>
+							Imports are unstable and can cause issues or crashes, for example after a reload.
+							If something breaks, check Logs and reload the app.
+						</Text>
 					</View>
 				</TableRowGroup>
 

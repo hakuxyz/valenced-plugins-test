@@ -5,7 +5,7 @@
 	"description": "Import fonts from font URLs or font pack manifests.",
 	"author": "hakuxyz <288539929670189058> (https://github.com/hakuxyz \"GitHub\")",
 	"icon": "TextIcon",
-	"version": "1.0.11-debug",
+	"version": "1.0.12-debug",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"
