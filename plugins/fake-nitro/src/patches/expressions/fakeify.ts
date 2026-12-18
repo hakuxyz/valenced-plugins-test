@@ -199,10 +199,25 @@ function patchSendAndEditMessages({
 
 					function replaceEmoji(emoji: BasicEmoji) {
 						const link = buildEmojiUrl(emoji, settings.expressions.emojis.size)
-						data.content = data.content.replace(
-							buildEmojiString(emoji),
-							linkWithConfig(link, emoji.name, settings.expressions.hyperlink),
+						const replacement = linkWithConfig(
+							link,
+							emoji.name,
+							settings.expressions.hyperlink,
 						)
+						const full = buildEmojiString(emoji)
+						if (data.content.includes(full)) {
+							data.content = data.content.replace(full, replacement)
+							return
+						}
+						const byId = new RegExp(`<a?:[^:>]+:${emoji.id}>`)
+						if (byId.test(data.content)) {
+							data.content = data.content.replace(byId, replacement)
+							return
+						}
+						const byName = `:${emoji.name}:`
+						if (data.content.includes(byName)) {
+							data.content = data.content.replace(byName, replacement)
+						}
 					}
 
 					if (data.invalidEmojis?.length) {
@@ -248,14 +263,28 @@ function patchSendAndEditMessages({
 					}
 				}
 
+				function findMessageData(args: any[]) {
+					for (const arg of args) {
+						if (
+							arg &&
+							typeof arg === 'object' &&
+							!Array.isArray(arg) &&
+							typeof arg.content === 'string'
+						)
+							return arg
+					}
+				}
+
 				cleanup(
 					instead(
 						MessageActionCreators,
 						'sendMessage',
 						async function (args: any[], orig: (...a: any[]) => any) {
 							const settings = await storage.get()
-							if (settings.expressions.emojis.size)
-								await patchSendOrEditArgs(args[0], args[1])
+							if (settings.expressions.emojis.size) {
+								const data = findMessageData(args)
+								if (data) await patchSendOrEditArgs(args[0], data)
+							}
 							return orig.apply(this, args)
 						},
 					),
@@ -264,8 +293,10 @@ function patchSendAndEditMessages({
 						'editMessage',
 						async function (args: any[], orig: (...a: any[]) => any) {
 							const settings = await storage.get()
-							if (settings.expressions.emojis.size)
-								await patchSendOrEditArgs(args[0], args[2])
+							if (settings.expressions.emojis.size) {
+								const data = findMessageData(args)
+								if (data) await patchSendOrEditArgs(args[0], data)
+							}
 							return orig.apply(this, args)
 						},
 					),
