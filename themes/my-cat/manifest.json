@@ -4,7 +4,7 @@
 	"name": "My Cat",
 	"description": "My Cat font pack for Valenced.",
 	"author": "hakuxyz <288539929670189058> (https://github.com/hakuxyz \"GitHub\")",
-	"version": "1.0.1-debug",
+	"version": "1.0.2",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"
