@@ -2,7 +2,7 @@
 	"format": 1,
 	"id": "hakuxyz.reaction-logger",
 	"name": "Reaction Logger",
-	"description": "Keep deleted reactions visible and highlight them in red.",
+	"description": "Keep deleted reactions visible.",
 	"author": "hakuxyz <288539929670189058> (https://github.com/hakuxyz \"GitHub\")",
 	"version": "1.0.22-debug",
 	"icon": "ReactionIcon",

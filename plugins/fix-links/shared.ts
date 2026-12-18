@@ -93,7 +93,7 @@ export const PLATFORM_MAP: Record<PlatformKey, PlatformInfo> = {
 	deviantart: {
 		key: 'deviantart',
 		label: 'DeviantArt',
-		source: 'deviantart.com links',
+		source: 'deviantart.com /art/ links',
 		defaultDomain: 'fixdeviantart.com',
 	},
 }
@@ -239,7 +239,11 @@ function preservedTikTokSubdomain(host: string): string | undefined {
 	return undefined
 }
 
-export function matchesPlatform(host: string, key: PlatformKey): boolean {
+export function matchesPlatform(
+	host: string,
+	key: PlatformKey,
+	pathname?: string,
+): boolean {
 	switch (key) {
 		case 'twitter':
 			return isHost(host, 'twitter.com')
@@ -258,7 +262,10 @@ export function matchesPlatform(host: string, key: PlatformKey): boolean {
 		case 'pixiv':
 			return isHost(host, 'pixiv.net')
 		case 'deviantart':
-			return isHost(host, 'deviantart.com')
+			return (
+				isHost(host, 'deviantart.com') &&
+				(pathname === undefined || /(?:^|\/)art(?:\/|$)/i.test(pathname))
+			)
 	}
 }
 
@@ -343,7 +350,9 @@ export function rewriteContent(content: string, settings: Settings): string {
 		}
 		if (customFixHosts.has(host)) return match
 
-		const platform = active.find(key => matchesPlatform(host, key))
+		const platform = active.find(key =>
+			matchesPlatform(host, key, url.pathname),
+		)
 		const custom = platform
 			? undefined
 			: activeCustoms.find(entry => isHost(host, entry.source))

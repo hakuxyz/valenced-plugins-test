@@ -42,6 +42,24 @@ check(
 )
 
 check(
+	'deviantart art link rewrites',
+	rewriteContent(
+		'https://www.deviantart.com/heartgear/art/Systems-of-Entertainment-217521485',
+		settings,
+	),
+	'https://fixdeviantart.com/heartgear/art/Systems-of-Entertainment-217521485',
+)
+
+check(
+	'deviantart gallery link untouched',
+	rewriteContent(
+		'https://www.deviantart.com/heartgear/gallery/37981095/systems-of-entertainment',
+		settings,
+	),
+	'https://www.deviantart.com/heartgear/gallery/37981095/systems-of-entertainment',
+)
+
+check(
 	'saved retired instagram domain migrates',
 	mergeSettings({
 		...DefaultSettings,

@@ -112,6 +112,7 @@ interface FilteredRows {
 function filterRowsWithInfo(rows: any[], storage: any): FilteredRows {
 	const removedByHeader = new Map<object, number>()
 	const removedByGroup = new Map<string, number>()
+	const membersByHeader = new Map<object, number>()
 	let lastHeader: any
 	let totalRemoved = 0
 	const kept: any[] = []
@@ -124,7 +125,17 @@ function filterRowsWithInfo(rows: any[], storage: any): FilteredRows {
 		}
 
 		const userId = rowUserId(row)
-		if (!userId || !shouldHide(userId, storage)) {
+		if (!userId) {
+			kept.push(row)
+			continue
+		}
+		if (lastHeader) {
+			membersByHeader.set(
+				lastHeader,
+				(membersByHeader.get(lastHeader) ?? 0) + 1,
+			)
+		}
+		if (!shouldHide(userId, storage)) {
 			kept.push(row)
 			continue
 		}
@@ -140,7 +151,18 @@ function filterRowsWithInfo(rows: any[], storage: any): FilteredRows {
 		if (key) removedByGroup.set(key, (removedByGroup.get(key) ?? 0) + 1)
 	}
 
-	return { rows: kept, removedByHeader, removedByGroup, totalRemoved }
+	// Empty groups keep Discord's member list waiting for rows forever.
+	const emptyHeaders = new Set<object>()
+	for (const [header, removed] of removedByHeader) {
+		if (membersByHeader.get(header) === removed) emptyHeaders.add(header)
+	}
+
+	return {
+		rows: kept.filter(row => !emptyHeaders.has(row)),
+		removedByHeader,
+		removedByGroup,
+		totalRemoved,
+	}
 }
 
 function rowsWithAdjustedCounts(filtered: FilteredRows): any[] {
@@ -152,13 +174,13 @@ function rowsWithAdjustedCounts(filtered: FilteredRows): any[] {
 	})
 }
 
-function filterRows(rows: any[], storage: any): any[] {
+export function filterRows(rows: any[], storage: any): any[] {
 	const filtered = filterRowsWithInfo(rows, storage)
 	if (!filtered.totalRemoved) return rows
 	return rowsWithAdjustedCounts(filtered)
 }
 
-function filterMemberProps(_args: any[], props: any, storage: any) {
+export function filterMemberProps(_args: any[], props: any, storage: any) {
 	if (!props || typeof props !== 'object' || !Array.isArray(props.rows)) {
 		return props
 	}
@@ -167,12 +189,12 @@ function filterMemberProps(_args: any[], props: any, storage: any) {
 	if (!filtered.totalRemoved) return props
 
 	const groups = Array.isArray(props.groups)
-		? props.groups.map((group: any) =>
-				adjustCount(
-					group,
-					filtered.removedByGroup.get(groupKey(group) ?? '') ?? 0,
-				),
-			)
+		? props.groups.flatMap((group: any) => {
+				const removed = filtered.removedByGroup.get(groupKey(group) ?? '') ?? 0
+				const adjusted = adjustCount(group, removed)
+				if (removed && adjusted?.count === 0) return []
+				return [adjusted]
+			})
 		: props.groups
 
 	return { ...props, rows: rowsWithAdjustedCounts(filtered), groups }

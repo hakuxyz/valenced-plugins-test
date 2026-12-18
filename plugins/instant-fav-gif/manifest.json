@@ -4,7 +4,7 @@
 	"name": "Instant Favorite GIFs",
 	"description": "Open the GIF picker directly on your favorite GIFs.",
 	"author": "hakuxyz <288539929670189058> (https://github.com/hakuxyz \"GitHub\")",
-	"version": "1.0.11",
+	"version": "1.0.11-debug",
 	"icon": "GifIcon",
 	"dependencies": {
 		"valenced.api": {

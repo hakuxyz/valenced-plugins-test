@@ -4,7 +4,7 @@
 	"name": "Show Timeout Duration",
 	"description": "Show how much longer a member's timeout lasts in chat.",
 	"author": "hakuxyz <288539929670189058> (https://github.com/hakuxyz \"GitHub\")",
-	"version": "1.0.1",
+	"version": "1.0.1-debug",
 	"icon": "TimerIcon",
 	"dependencies": {
 		"valenced.api": {
