@@ -45,8 +45,12 @@ function patchEmojiPicker({
 }: FakeNitroPluginContext) {
 	cleanup(
 		// utils/EmojiUtils.tsx
-		getModuleWithImportedPath<EmojiUtils>('utils/EmojiUtils.tsx', exports => {
-			EmojiUtilsModule = exports
+		getModuleWithImportedPath<any>('utils/EmojiUtils.tsx', exports => {
+			const target =
+				typeof exports?.default?.getEmojiUnavailableReason === 'function'
+					? exports.default
+					: exports
+			EmojiUtilsModule = { default: target } as any
 
 			const [EmojiConstants] = lookupModuleWithImportedPath<EmojiConstants>(
 				'modules/emojis/EmojiConstants.tsx',
@@ -65,9 +69,9 @@ function patchEmojiPicker({
 
 			cleanup(
 				instead(
-					exports.default,
+					target,
 					'getEmojiUnavailableReason',
-					function (args, orig) {
+					function (args: any[], orig: (...a: any[]) => any) {
 						const [{ intention, bypass }] = args
 
 						if (ALLOWED_INTENTIONS.has(intention) && !bypass) return null
