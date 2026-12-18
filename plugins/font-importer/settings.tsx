@@ -67,9 +67,8 @@ export default function SettingsComponent({ api }: any) {
 	async function onImportManifest() {
 		const value = manifestUrl.trim()
 		if (!value) {
-			ToastActionCreators.open({
-				key: 'font-importer-missing-manifest',
-				content: 'Enter a manifest URL',
+			ToastActionCreators.open('font-importer-missing-manifest', {
+				text: 'Enter a manifest URL',
 			})
 			return
 		}
@@ -81,9 +80,8 @@ export default function SettingsComponent({ api }: any) {
 		} catch (e) {
 			const message = e instanceof Error ? e.message : String(e)
 			await logError(message)
-			ToastActionCreators.open({
-				key: 'font-importer-manifest-error',
-				content: `Import failed: ${message}`,
+			ToastActionCreators.open('font-importer-manifest-error', {
+				text: `Import failed: ${message}`,
 			})
 		} finally {
 			setBusy(false)
@@ -93,9 +91,8 @@ export default function SettingsComponent({ api }: any) {
 	async function onImportFont() {
 		const value = fontUrl.trim()
 		if (!value) {
-			ToastActionCreators.open({
-				key: 'font-importer-missing-url',
-				content: 'Enter a font URL',
+			ToastActionCreators.open('font-importer-missing-url', {
+				text: 'Enter a font URL',
 			})
 			return
 		}
@@ -108,9 +105,8 @@ export default function SettingsComponent({ api }: any) {
 		} catch (e) {
 			const message = e instanceof Error ? e.message : String(e)
 			await logError(message)
-			ToastActionCreators.open({
-				key: 'font-importer-error',
-				content: `Import failed: ${message}`,
+			ToastActionCreators.open('font-importer-error', {
+				text: `Import failed: ${message}`,
 			})
 		} finally {
 			setBusy(false)
@@ -120,16 +116,14 @@ export default function SettingsComponent({ api }: any) {
 	async function onRemove(id: string, fontName: string) {
 		try {
 			await removeFont(id)
-			ToastActionCreators.open({
-				key: `font-importer-remove-${id}`,
-				content: `${fontName} removed. Restart to fully apply changes.`,
+			ToastActionCreators.open(`font-importer-remove-${id}`, {
+				text: `${fontName} removed. Restart to fully apply changes.`,
 			})
 		} catch (e) {
 			const message = e instanceof Error ? e.message : String(e)
 			await logError(message)
-			ToastActionCreators.open({
-				key: `font-importer-remove-error-${id}`,
-				content: `Remove failed: ${message}`,
+			ToastActionCreators.open(`font-importer-remove-error-${id}`, {
+				text: `Remove failed: ${message}`,
 			})
 		}
 	}
