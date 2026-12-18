@@ -1,7 +1,7 @@
 import { FileModule } from '@valenced/discord/native'
-import { reloadApp } from '@valenced/modules/native/app'
 import { rm } from '@valenced/modules/native/fs'
 import { pluginStorageDirFor } from '@valenced/plugins/constants'
+import { reloadApp } from '@valenced/modules/native/app'
 import { Alert } from 'react-native'
 import {
 	fileNameFromSource,
@@ -9,10 +9,12 @@ import {
 	fontFamilies,
 	fontFamiliesFromFiles,
 	makeId,
+	type FontEntry,
+	type LogEntry,
+	type Storage,
 } from './shared'
 import type { JsonStorage } from '@valenced/json-storage'
 import type { PluginManifest } from '@valenced/plugins/types'
-import type { FontEntry, LogEntry, Storage } from './shared'
 
 interface ThemesApi {
 	registerGroup(id: string, group: { name: string; description?: string }): void
@@ -33,11 +35,7 @@ let storage: JsonStorage<Storage>
 let manifest: PluginManifest
 let themes: ThemesApi | undefined
 
-export function initFontStore(
-	nextStorage: JsonStorage<Storage>,
-	nextManifest: PluginManifest,
-	nextThemes?: ThemesApi,
-) {
+export function initFontStore(nextStorage: JsonStorage<Storage>, nextManifest: PluginManifest, nextThemes?: ThemesApi) {
 	storage = nextStorage
 	manifest = nextManifest
 	themes = nextThemes
@@ -62,9 +60,7 @@ function registerFont(entry: FontEntry) {
 	themes.registerFontPack(GroupId, entry.id, {
 		name: entry.name,
 		description: entry.source,
-		families: entry.files
-			? fontFamiliesFromFiles(entry.files)
-			: fontFamilies(entry.file),
+		families: entry.files ? fontFamiliesFromFiles(entry.files) : fontFamilies(entry.file),
 	})
 }
 
@@ -128,17 +124,10 @@ function ensureHttpUrl(source: string) {
 }
 
 function parseFontPackManifest(json: any) {
-	if (!json || typeof json !== 'object')
-		throw new Error('Manifest is not an object')
-	if (typeof json.name !== 'string' || !json.name.trim())
-		throw new Error('Manifest has no name')
-	if (!json.main || typeof json.main !== 'object')
-		throw new Error('Manifest has no fonts')
-	return json as {
-		name: string
-		description?: string
-		main: Record<string, string>
-	}
+	if (!json || typeof json !== 'object') throw new Error('Manifest is not an object')
+	if (typeof json.name !== 'string' || !json.name.trim()) throw new Error('Manifest has no name')
+	if (!json.main || typeof json.main !== 'object') throw new Error('Manifest has no fonts')
+	return json as { name: string; description?: string; main: Record<string, string> }
 }
 
 async function downloadSource(source: string) {
@@ -166,11 +155,13 @@ function confirmRestart(name: string) {
 	)
 }
 
-export async function importFont(input: { name: string; source: string }) {
+export async function importFont(input: { name: string; source: string; allowLocal?: boolean }) {
 	if (!storage) throw new Error('Plugin is not ready')
 	if (!themes) throw new Error('Themes API is not available')
 
-	const source = ensureHttpUrl(input.source)
+	const raw = input.source.trim()
+	if (!raw) throw new Error('Font URL is required')
+	const source = input.allowLocal ? raw : ensureHttpUrl(raw)
 	const name = input.name.trim() || fileNameFromSource(source)
 
 	const id = makeId()
@@ -251,6 +242,18 @@ export async function removeFont(id: string) {
 	const entry = current.fonts?.[id]
 	const { [id]: _, ...rest } = current.fonts ?? {}
 	await storage.set({ fonts: rest })
-	await rm(`${fontDir()}/${id}`)
+
+	const paths = new Set<string>()
+	if (entry?.file) paths.add(entry.file)
+	for (const file of Object.values(entry?.files ?? {})) paths.add(file)
+	for (const path of paths) {
+		try {
+			await rm(path)
+		} catch {}
+	}
+	try {
+		await rm(`${fontDir()}/${id}`)
+	} catch {}
+
 	await logInfo(`Removed ${entry?.name ?? id}`)
 }

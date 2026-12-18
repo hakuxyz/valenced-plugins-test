@@ -37,10 +37,7 @@ function SmallButton({
 				marginLeft: 8,
 			}}
 		>
-			<Text
-				variant="body-sm/medium"
-				style={danger ? { color: '#ed4245' } : undefined}
-			>
+			<Text variant="body-sm/medium" style={danger ? { color: '#ed4245' } : undefined}>
 				{label}
 			</Text>
 		</Pressable>
@@ -52,15 +49,16 @@ export default function SettingsComponent({ api }: any) {
 	const data = storage.use() as Storage | undefined
 	const fonts = useMemo(
 		() =>
-			Object.values(data?.fonts ?? {}).sort(
-				(a, b) => b.createdAt - a.createdAt,
-			),
+			Object.values(data?.fonts ?? {}).sort((a, b) => b.createdAt - a.createdAt),
 		[data],
 	)
 	const logs = data?.logs ?? []
 	const [name, setName] = useState('')
 	const [fontUrl, setFontUrl] = useState('')
 	const [manifestUrl, setManifestUrl] = useState('')
+	const [localPath, setLocalPath] = useState('')
+	const [localName, setLocalName] = useState('')
+	const [showLocal, setShowLocal] = useState(false)
 	const [busy, setBusy] = useState(false)
 	const [showLogs, setShowLogs] = useState(false)
 
@@ -113,6 +111,32 @@ export default function SettingsComponent({ api }: any) {
 		}
 	}
 
+	async function onImportLocal() {
+		const value = localPath.trim()
+		if (!value) {
+			ToastActionCreators.open('font-importer-missing-path', {
+				text: 'Pick or enter a local font file path',
+			})
+			return
+		}
+
+		setBusy(true)
+		try {
+			await importFont({ name: localName, source: value, allowLocal: true })
+			setLocalName('')
+			setLocalPath('')
+			setShowLocal(false)
+		} catch (e) {
+			const message = e instanceof Error ? e.message : String(e)
+			await logError(message)
+			ToastActionCreators.open('font-importer-local-error', {
+				text: `Import failed: ${message}`,
+			})
+		} finally {
+			setBusy(false)
+		}
+	}
+
 	async function onRemove(id: string, fontName: string) {
 		try {
 			await removeFont(id)
@@ -132,8 +156,7 @@ export default function SettingsComponent({ api }: any) {
 		<ScrollView keyboardShouldPersistTaps="handled">
 			<Page>
 				<Text variant="body-md/normal" style={{ marginBottom: 12 }}>
-					Import fonts from a manifest URL or a direct font URL and use them in
-					Themes.
+					Import fonts from a manifest URL or a direct font URL and use them in Themes.
 				</Text>
 
 				<TableRowGroup title="Logs">
@@ -141,20 +164,16 @@ export default function SettingsComponent({ api }: any) {
 						label={`Logs - ${logs.length}`}
 						subLabel={showLogs ? 'Hide log entries' : 'Show log entries'}
 						onPress={() => setShowLogs(v => !v)}
-						trailing={
-							<Text variant="body-sm/medium">{showLogs ? '▲' : '▼'}</Text>
-						}
+						trailing={<Text variant="body-sm/medium">{showLogs ? '▲' : '▼'}</Text>}
 					/>
 					{showLogs
-						? logs
-								.slice(0, 30)
-								.map((entry: LogEntry) => (
-									<TableRow
-										key={entry.id}
-										label={`${entry.level === 'error' ? 'Error' : 'Info'}: ${entry.message}`}
-										subLabel={fmtTime(entry.at)}
-									/>
-								))
+						? logs.slice(0, 30).map((entry: LogEntry) => (
+								<TableRow
+									key={entry.id}
+									label={`${entry.level === 'error' ? 'Error' : 'Info'}: ${entry.message}`}
+									subLabel={fmtTime(entry.at)}
+								/>
+							))
 						: null}
 				</TableRowGroup>
 
@@ -173,6 +192,38 @@ export default function SettingsComponent({ api }: any) {
 							onPress={onImportManifest}
 							disabled={busy}
 						/>
+					</View>
+				</TableRowGroup>
+
+				<View style={{ height: 12 }} />
+
+				<TableRowGroup title="Upload from file">
+					<View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 10 }}>
+						<Button
+							text={showLocal ? 'Hide file import' : 'Upload from file'}
+							onPress={() => setShowLocal(v => !v)}
+						/>
+						{showLocal ? (
+							<>
+								<TextInput
+									label="Font file path"
+									placeholder="/sdcard/Download/MyFont.ttf"
+									value={localPath}
+									onChange={setLocalPath}
+								/>
+								<TextInput
+									label="Font name"
+									placeholder="My Font"
+									value={localName}
+									onChange={setLocalName}
+								/>
+								<Button
+									text={busy ? 'Importing...' : 'Import selected file'}
+									onPress={onImportLocal}
+									disabled={busy}
+								/>
+							</>
+						) : null}
 					</View>
 				</TableRowGroup>
 

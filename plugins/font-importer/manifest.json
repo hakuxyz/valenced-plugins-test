@@ -5,7 +5,7 @@
 	"description": "Import fonts from a URL or local file and use them in Themes.",
 	"author": "hakuxyz <288539929670189058> (https://github.com/hakuxyz \"GitHub\")",
 	"icon": "TextIcon",
-	"version": "1.0.2-debug",
+	"version": "1.0.3-debug",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"
