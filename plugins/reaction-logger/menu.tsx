@@ -2,7 +2,6 @@ import { ActionSheetActionCreators } from '@valenced/discord/actions'
 import { Design } from '@valenced/discord/design'
 import { lookupModule } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
-import { instead } from '@valenced/patcher'
 import { createElement } from 'react'
 import { getRemovers } from './logger'
 import type { FC } from 'react'
@@ -57,7 +56,8 @@ export function patchReactionActionSheet(
 		'openLazy',
 		(...args: unknown[]) => unknown
 	>
-	return instead(Actions, 'openLazy', (args, original) => {
+	const original = Actions.openLazy
+	const patched = (...args: unknown[]) => {
 		const [_sheet, key, props] = args as [
 			Promise<{ default: FC<SheetProps> }>,
 			string,
@@ -100,5 +100,11 @@ export function patchReactionActionSheet(
 			default: () => createElement(RemoverSheet, { removers }),
 		})
 		return original(sheet, key, props)
-	})
+	}
+
+	// Valenced's patcher cannot proxy this action in 358.15, so swap it directly.
+	Actions.openLazy = patched
+	return () => {
+		if (Actions.openLazy === patched) Actions.openLazy = original
+	}
 }
