@@ -106,6 +106,8 @@ interface FilteredRows {
 	rows: any[]
 	removedByHeader: Map<object, number>
 	removedByGroup: Map<string, number>
+	zeroedHeaders: Set<object>
+	zeroedGroups: Set<string>
 	totalRemoved: number
 }
 
@@ -154,27 +156,35 @@ function filterRowsWithInfo(rows: any[], storage: any): FilteredRows {
 		if (key) removedByGroup.set(key, (removedByGroup.get(key) ?? 0) + 1)
 	}
 
-	// Empty groups keep Discord's member list waiting for rows forever, so a
-	// group is only dropped when nothing is left in it. The header's own count
-	// wins over the rendered rows because the list loads members lazily.
-	const emptyHeaders = new Set<object>()
+	// A header whose rendered rows were all hidden may still promise more
+	// members that never load, e.g. when the hidden member had a role nobody
+	// shares. Zero its count so the list stops waiting, but keep the header
+	// and group so members that do load later still land under them.
+	const zeroedHeaders = new Set<object>()
 	for (const [header, removed] of removedByHeader) {
-		if (membersByHeader.get(header) !== removed) continue
-		const count = (header as any)?.count
-		const declared = typeof count === 'number' ? count : removed
-		if (declared <= removed) emptyHeaders.add(header)
+		if (membersByHeader.get(header) === removed) zeroedHeaders.add(header)
+	}
+	const zeroedGroups = new Set<string>()
+	for (const header of zeroedHeaders) {
+		const key = groupKey(header)
+		if (key) zeroedGroups.add(key)
 	}
 
 	return {
-		rows: kept.filter(row => !emptyHeaders.has(row)),
+		rows: kept,
 		removedByHeader,
 		removedByGroup,
+		zeroedHeaders,
+		zeroedGroups,
 		totalRemoved,
 	}
 }
 
 function rowsWithAdjustedCounts(filtered: FilteredRows): any[] {
 	return filtered.rows.map(row => {
+		if (isHeaderRow(row) && filtered.zeroedHeaders.has(row)) {
+			return typeof row?.count === 'number' ? { ...row, count: 0 } : row
+		}
 		const removed = isHeaderRow(row)
 			? (filtered.removedByHeader.get(row) ?? 0)
 			: 0
@@ -197,11 +207,13 @@ export function filterMemberProps(_args: any[], props: any, storage: any) {
 	if (!filtered.totalRemoved) return props
 
 	const groups = Array.isArray(props.groups)
-		? props.groups.flatMap((group: any) => {
-				const removed = filtered.removedByGroup.get(groupKey(group) ?? '') ?? 0
-				const adjusted = adjustCount(group, removed)
-				if (removed && adjusted?.count === 0) return []
-				return [adjusted]
+		? props.groups.map((group: any) => {
+				const key = groupKey(group) ?? ''
+				if (filtered.zeroedGroups.has(key))
+					return typeof group?.count === 'number'
+						? { ...group, count: 0 }
+						: group
+				return adjustCount(group, filtered.removedByGroup.get(key) ?? 0)
 			})
 		: props.groups
 
