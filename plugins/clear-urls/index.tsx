@@ -12,6 +12,8 @@ interface MessagesModule {
 	editMessage: (...args: unknown[]) => unknown
 }
 
+// Tracking parameter patterns from ClearURLs Rules (globalRules + referralMarketing)
+// Source: https://gitlab.com/ClearURLs/rules/-/blob/master/data.min.json
 const TRACKING_PARAMS = [
 	'utm(?:_[a-z_]*)?',
 	'mtm(?:_[a-z_]*)?',
