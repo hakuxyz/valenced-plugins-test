@@ -1,22 +1,28 @@
 import Page from '@valenced/components/Page'
-import { AlertActionCreators, ToastActionCreators } from '@valenced/discord/actions'
+import {
+	AlertActionCreators,
+	ToastActionCreators,
+} from '@valenced/discord/actions'
 import { Design } from '@valenced/discord/design'
 import { BundleUpdaterManager } from '@valenced/discord/native'
 import { useMemo, useState } from 'react'
-import { ScrollView, View } from 'react-native'
+import { ScrollView } from 'react-native'
 import { clearLogs, importFont, logError, removeFont } from './store'
-import type { LogEntry, Storage } from './shared'
+import type { FontEntry, LogEntry, Storage } from './shared'
 
 const {
 	AlertActionButton,
 	AlertModal,
 	Button,
 	ContextMenu,
+	Stack,
 	TableRow,
 	TableRowGroup,
 	Text,
 	TextInput,
 } = Design
+
+const DangerColor = '#ed4245'
 
 function fmtTime(ts: number) {
 	try {
@@ -24,6 +30,33 @@ function fmtTime(ts: number) {
 	} catch {
 		return String(ts)
 	}
+}
+
+function fmtLogTime(ts: number) {
+	try {
+		const date = new Date(ts)
+		const time = date.toLocaleTimeString([], {
+			hour: '2-digit',
+			minute: '2-digit',
+		})
+		const sameDay = date.toDateString() === new Date().toDateString()
+		return sameDay
+			? time
+			: `${date.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${time}`
+	} catch {
+		return String(ts)
+	}
+}
+
+function fontMeta(font: FontEntry) {
+	const files = font.files ? Object.keys(font.files).length : 1
+	return `${files} ${files === 1 ? 'file' : 'files'} · ${fmtTime(font.createdAt)}`
+}
+
+function logSummary(logs: LogEntry[]) {
+	if (!logs.length) return 'No entries yet'
+	const errors = logs.filter(entry => entry.level === 'error').length
+	return `${errors} ${errors === 1 ? 'error' : 'errors'} · ${logs.length} total`
 }
 
 function reloadApp() {
@@ -41,7 +74,9 @@ export default function SettingsComponent({ api }: any) {
 	const data = storage.use() as Storage | undefined
 	const fonts = useMemo(
 		() =>
-			Object.values(data?.fonts ?? {}).sort((a, b) => b.createdAt - a.createdAt),
+			Object.values(data?.fonts ?? {}).sort(
+				(a, b) => b.createdAt - a.createdAt,
+			),
 		[data],
 	)
 	const logs = data?.logs ?? []
@@ -73,7 +108,7 @@ export default function SettingsComponent({ api }: any) {
 		}
 	}
 
-	async function onRemove(id: string, fontName: string) {
+	async function onRemove(id: string) {
 		try {
 			await removeFont(id)
 		} catch (e) {
@@ -103,7 +138,7 @@ export default function SettingsComponent({ api }: any) {
 							text="Remove"
 							onPress={() => {
 								AlertActionCreators.dismissAlert(key)
-								void onRemove(id, fontName)
+								void onRemove(id)
 							}}
 						/>
 						<AlertActionButton
@@ -120,91 +155,182 @@ export default function SettingsComponent({ api }: any) {
 	return (
 		<ScrollView keyboardShouldPersistTaps="handled">
 			<Page>
-				<Text variant="body-md/normal" style={{ marginBottom: 12 }}>
-					Import fonts from a .ttf/.otf URL or a .json font pack URL.
-				</Text>
-
-				<TableRowGroup title="Logs">
-					<TableRow
-						label={`Logs - ${logs.length}`}
-						subLabel={showLogs ? 'Hide log entries' : 'Show log entries'}
-						onPress={() => setShowLogs(v => !v)}
-						trailing={<Text variant="body-sm/medium">{showLogs ? '▲' : '▼'}</Text>}
-					/>
-					{showLogs ? (
-						<View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 10 }}>
-							<Button text="Clear logs" onPress={() => clearLogs().catch(() => {})} />
-							{logs.slice(0, 30).map((entry: LogEntry) => (
-								<TableRow
-									key={entry.id}
-									label={`${entry.level === 'error' ? 'Error' : 'Info'}: ${entry.message}`}
-									subLabel={fmtTime(entry.at)}
-								/>
-							))}
-						</View>
-					) : null}
-				</TableRowGroup>
-
-				<View style={{ height: 12 }} />
-
-				<TableRowGroup title="Import font URL">
-					<View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 10 }}>
-						<TextInput
-							label="Font or manifest URL"
-							placeholder="https://example.com/font.ttf or font-pack.json"
-							value={fontUrl}
-							onChange={setFontUrl}
-						/>
-						<Button
-							text={busy ? 'Importing...' : 'Import font'}
-							onPress={onImportFont}
-							disabled={busy}
-						/>
-						<Text variant="body-sm/normal" color="text-muted" style={{ opacity: 0.7 }}>
-							Imports are unstable and can cause issues or crashes, for example after a reload.
-							If something breaks, check Logs and reload the app.
+				<Stack spacing={24}>
+					<Stack spacing={4}>
+						<Text variant="heading-lg/semibold" color="text-strong">
+							Font Importer
 						</Text>
-					</View>
-				</TableRowGroup>
+						<Text variant="body-sm/normal" color="text-muted">
+							Import fonts from a URL and use them in Themes &gt; Fonts.
+						</Text>
+					</Stack>
 
-				<View style={{ height: 12 }} />
-
-				<TableRowGroup title="Imported fonts">
-					{fonts.length === 0 ? (
-						<View style={{ paddingHorizontal: 16, paddingVertical: 12 }}>
-							<Text variant="body-sm/normal" style={{ opacity: 0.7 }}>
-								No fonts imported yet.
-							</Text>
-						</View>
-					) : (
-						fonts.map(font => (
-							<ContextMenu
-								key={font.id}
-								title={font.name}
-								triggerOnLongPress
-								items={[
-									{
-										label: 'Reload',
-										action: () => reloadApp(),
-									},
-									{
-										label: 'Remove',
-										variant: 'destructive',
-										action: () => openRemoveConfirm(font.id, font.name),
-									},
-								]}
+					<TableRowGroup title="Activity">
+						<TableRow
+							label={`Logs - ${logs.length}`}
+							subLabel={logSummary(logs)}
+							onPress={() => setShowLogs(v => !v)}
+							trailing={
+								<Text variant="body-sm/medium">{showLogs ? '▲' : '▼'}</Text>
+							}
+						/>
+						{showLogs ? (
+							<Stack
+								spacing={8}
+								style={{
+									paddingHorizontal: 16,
+									paddingTop: 4,
+									paddingBottom: 12,
+								}}
 							>
-								{props => (
-									<TableRow
-										{...(props as any)}
-										label={font.name}
-										subLabel={`${font.source}\n${fmtTime(font.createdAt)}`}
-									/>
+								{logs.length ? (
+									<Stack
+										direction="horizontal"
+										justify="space-between"
+										align="center"
+									>
+										<Text variant="body-sm/normal" color="text-muted">
+											Newest first
+										</Text>
+										<Button
+											size="sm"
+											variant="secondary"
+											text="Clear logs"
+											onPress={() => clearLogs().catch(() => {})}
+										/>
+									</Stack>
+								) : (
+									<Text variant="body-sm/normal" color="text-muted">
+										Nothing logged yet. Imports and errors show up here.
+									</Text>
 								)}
-							</ContextMenu>
-						))
-					)}
-				</TableRowGroup>
+								{logs.slice(0, 30).map(entry => (
+									<TableRow
+										key={entry.id}
+										label={
+											<Text
+												variant="body-sm/medium"
+												color="text-default"
+												lineClamp={2}
+											>
+												{entry.message}
+											</Text>
+										}
+										subLabel={
+											<Text
+												variant="body-sm/normal"
+												color="text-muted"
+												style={
+													entry.level === 'error'
+														? { color: DangerColor }
+														: undefined
+												}
+											>
+												{`${entry.level === 'error' ? 'Error' : 'Info'} · ${fmtLogTime(entry.at)}`}
+											</Text>
+										}
+									/>
+								))}
+							</Stack>
+						) : null}
+					</TableRowGroup>
+
+					<TableRowGroup title="Import">
+						<Stack
+							spacing={10}
+							style={{ paddingHorizontal: 16, paddingVertical: 12 }}
+						>
+							<TextInput
+								label="Font or manifest URL"
+								placeholder="https://example.com/font.ttf or font-pack.json"
+								value={fontUrl}
+								onChange={setFontUrl}
+							/>
+							<Button
+								text={busy ? 'Importing...' : 'Import font'}
+								onPress={onImportFont}
+								disabled={busy || !fontUrl.trim()}
+							/>
+							<Text variant="body-sm/normal" color="text-muted">
+								Supports .ttf, .otf, .woff, .woff2 and .json font packs.
+							</Text>
+							<Text
+								variant="body-sm/normal"
+								color="text-muted"
+								style={{ opacity: 0.7 }}
+							>
+								Imports are unstable and can cause issues or crashes, for
+								example after a reload. If something breaks, check Logs and
+								reload the app.
+							</Text>
+						</Stack>
+					</TableRowGroup>
+
+					<TableRowGroup title={`Imported fonts (${fonts.length})`}>
+						{fonts.length ? (
+							fonts.map(font => (
+								<ContextMenu
+									key={font.id}
+									title={font.name}
+									triggerOnLongPress
+									items={[
+										{
+											label: 'Reload',
+											action: () => reloadApp(),
+										},
+										{
+											label: 'Remove',
+											variant: 'destructive',
+											action: () => openRemoveConfirm(font.id, font.name),
+										},
+									]}
+								>
+									{props => (
+										<TableRow
+											{...(props as any)}
+											label={
+												<Text
+													variant="body-md/medium"
+													color="text-default"
+													lineClamp={1}
+												>
+													{font.name}
+												</Text>
+											}
+											subLabel={
+												<Stack spacing={2}>
+													<Text
+														variant="body-sm/normal"
+														color="text-muted"
+														lineClamp={1}
+														ellipsizeMode="middle"
+													>
+														{font.source}
+													</Text>
+													<Text variant="body-sm/normal" color="text-muted">
+														{fontMeta(font)}
+													</Text>
+												</Stack>
+											}
+										/>
+									)}
+								</ContextMenu>
+							))
+						) : (
+							<Stack
+								spacing={4}
+								style={{ paddingHorizontal: 16, paddingVertical: 12 }}
+							>
+								<Text variant="body-md/medium" color="text-default">
+									No fonts imported yet
+								</Text>
+								<Text variant="body-sm/normal" color="text-muted">
+									Paste a font URL above to get started.
+								</Text>
+							</Stack>
+						)}
+					</TableRowGroup>
+				</Stack>
 			</Page>
 		</ScrollView>
 	)

@@ -1,21 +1,18 @@
-import { FileModule } from '@valenced/discord/native'
-import { rm } from '@valenced/modules/native/fs'
-import { pluginStorageDirFor } from '@valenced/plugins/constants'
 import { AlertActionCreators } from '@valenced/discord/actions'
 import { Design } from '@valenced/discord/design'
-import { BundleUpdaterManager } from '@valenced/discord/native'
+import { BundleUpdaterManager, FileModule } from '@valenced/discord/native'
+import { rm } from '@valenced/modules/native/fs'
+import { pluginStorageDirFor } from '@valenced/plugins/constants'
 import {
 	fileNameFromSource,
 	fontExtension,
 	fontFamilies,
 	fontFamiliesFromFiles,
 	makeId,
-	type FontEntry,
-	type LogEntry,
-	type Storage,
 } from './shared'
 import type { JsonStorage } from '@valenced/json-storage'
 import type { PluginManifest } from '@valenced/plugins/types'
+import type { FontEntry, LogEntry, Storage } from './shared'
 
 interface ThemesApi {
 	registerGroup(id: string, group: { name: string; description?: string }): void
@@ -36,7 +33,11 @@ let storage: JsonStorage<Storage>
 let manifest: PluginManifest
 let themes: ThemesApi | undefined
 
-export function initFontStore(nextStorage: JsonStorage<Storage>, nextManifest: PluginManifest, nextThemes?: ThemesApi) {
+export function initFontStore(
+	nextStorage: JsonStorage<Storage>,
+	nextManifest: PluginManifest,
+	nextThemes?: ThemesApi,
+) {
 	storage = nextStorage
 	manifest = nextManifest
 	themes = nextThemes
@@ -61,7 +62,9 @@ function registerFont(entry: FontEntry) {
 	themes.registerFontPack(GroupId, entry.id, {
 		name: entry.name,
 		description: entry.source,
-		families: entry.files ? fontFamiliesFromFiles(entry.files) : fontFamilies(entry.file),
+		families: entry.files
+			? fontFamiliesFromFiles(entry.files)
+			: fontFamilies(entry.file),
 	})
 }
 
@@ -124,15 +127,11 @@ function ensureHttpUrl(source: string) {
 	return value
 }
 
-
-
 async function downloadSource(source: string) {
 	const res = await fetch(source)
 	if (!res.ok) throw new Error(`Download failed (${res.status})`)
 	return await res.arrayBuffer()
 }
-
-
 
 const { AlertActionButton, AlertModal, Text } = Design
 const ImportAlertKey = 'FontImporterReloadAfterImport'
@@ -175,7 +174,8 @@ function confirmRestart(name: string) {
 }
 
 async function importFontFile(source: string) {
-	const name = fileNameFromSource(source).replace(/\.[^.]+$/, '') || 'Imported Font'
+	const name =
+		fileNameFromSource(source).replace(/\.[^.]+$/, '') || 'Imported Font'
 	const id = makeId()
 	const dir = `${fontDir()}/${id}`
 	const file = `${dir}/font${fontExtension(source)}`
@@ -193,13 +193,16 @@ async function importFontFile(source: string) {
 	}
 
 	const current = await storage.get()
-	await storage.set({
-		...current,
-		fonts: {
-			...(current.fonts ?? {}),
-			[id]: entry,
+	await storage.set(
+		{
+			...current,
+			fonts: {
+				...(current.fonts ?? {}),
+				[id]: entry,
+			},
 		},
-	}, true)
+		true,
+	)
 
 	registerFont(entry)
 	await logInfo(`Imported ${name}`)
@@ -209,9 +212,12 @@ async function importFontFile(source: string) {
 
 async function importFontPack(source: string, manifestJson: any) {
 	const pack = manifestJson as { name?: string; main?: Record<string, string> }
-	if (!pack || typeof pack !== 'object') throw new Error('Manifest is not an object')
-	if (typeof pack.name !== 'string' || !pack.name.trim()) throw new Error('Manifest has no name')
-	if (!pack.main || typeof pack.main !== 'object') throw new Error('Manifest has no fonts')
+	if (!pack || typeof pack !== 'object')
+		throw new Error('Manifest is not an object')
+	if (typeof pack.name !== 'string' || !pack.name.trim())
+		throw new Error('Manifest has no name')
+	if (!pack.main || typeof pack.main !== 'object')
+		throw new Error('Manifest has no fonts')
 
 	const names = Object.keys(pack.main)
 	if (!names.length) throw new Error('Manifest has no fonts')
@@ -242,13 +248,16 @@ async function importFontPack(source: string, manifestJson: any) {
 	}
 
 	const current = await storage.get()
-	await storage.set({
-		...current,
-		fonts: {
-			...(current.fonts ?? {}),
-			[id]: entry,
+	await storage.set(
+		{
+			...current,
+			fonts: {
+				...(current.fonts ?? {}),
+				[id]: entry,
+			},
 		},
-	}, true)
+		true,
+	)
 
 	registerFont(entry)
 	await logInfo(`Imported ${pack.name.trim()}`)
@@ -262,7 +271,9 @@ function normalizeSource(source: string) {
 
 async function assertNotDuplicate(source: string) {
 	const current = await storage.get()
-	const existing = Object.values(current.fonts ?? {}).find(font => normalizeSource(font.source) === source)
+	const existing = Object.values(current.fonts ?? {}).find(
+		font => normalizeSource(font.source) === source,
+	)
 	if (existing) throw new Error(`Font already imported: ${existing.name}`)
 }
 
@@ -284,7 +295,12 @@ export async function importFont(input: { source: string }) {
 		return await importFontPack(source, json)
 	}
 
-	if (lower.endsWith('.ttf') || lower.endsWith('.otf') || lower.endsWith('.woff') || lower.endsWith('.woff2')) {
+	if (
+		lower.endsWith('.ttf') ||
+		lower.endsWith('.otf') ||
+		lower.endsWith('.woff') ||
+		lower.endsWith('.woff2')
+	) {
 		await logInfo('Detected font file URL')
 		return await importFontFile(source)
 	}
@@ -294,7 +310,10 @@ export async function importFont(input: { source: string }) {
 	const contentType = (res.headers.get('content-type') ?? '').toLowerCase()
 	await logInfo(`Fetched URL (${contentType || 'unknown content type'})`)
 
-	if (contentType.includes('application/json') || contentType.includes('text/json')) {
+	if (
+		contentType.includes('application/json') ||
+		contentType.includes('text/json')
+	) {
 		const json = await res.json()
 		return await importFontPack(source, json)
 	}
@@ -321,7 +340,8 @@ export async function importFont(input: { source: string }) {
 	}
 
 	await logInfo('Detected binary font payload')
-	const name = fileNameFromSource(source).replace(/\.[^.]+$/, '') || 'Imported Font'
+	const name =
+		fileNameFromSource(source).replace(/\.[^.]+$/, '') || 'Imported Font'
 	const id = makeId()
 	const dir = `${fontDir()}/${id}`
 	const file = `${dir}/font${fontExtension(source)}`
@@ -337,13 +357,16 @@ export async function importFont(input: { source: string }) {
 	}
 
 	const current = await storage.get()
-	await storage.set({
-		...current,
-		fonts: {
-			...(current.fonts ?? {}),
-			[id]: entry,
+	await storage.set(
+		{
+			...current,
+			fonts: {
+				...(current.fonts ?? {}),
+				[id]: entry,
+			},
 		},
-	}, true)
+		true,
+	)
 
 	registerFont(entry)
 	await logInfo(`Imported ${name}`)
@@ -365,7 +388,22 @@ export async function removeFont(id: string) {
 
 	const fonts = { ...(current.fonts ?? {}) }
 	delete fonts[id]
-	await storage.set({ ...current, fonts, logs: [{ id: makeId(), level: 'info' as const, message: `Removed ${entry.name}`, at: Date.now() }, ...(current.logs ?? [])].slice(0, 100) }, true)
+	await storage.set(
+		{
+			...current,
+			fonts,
+			logs: [
+				{
+					id: makeId(),
+					level: 'info' as const,
+					message: `Removed ${entry.name}`,
+					at: Date.now(),
+				},
+				...(current.logs ?? []),
+			].slice(0, 100),
+		},
+		true,
+	)
 
 	const paths = new Set<string>()
 	if (entry.file) paths.add(entry.file)

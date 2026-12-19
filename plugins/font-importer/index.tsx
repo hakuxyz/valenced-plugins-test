@@ -1,6 +1,7 @@
-import { initFontStore, registerStoredFonts } from './store'
 import SettingsComponent from './settings'
-import { DefaultStorage, type Storage } from './shared'
+import { DefaultStorage } from './shared'
+import { initFontStore, registerStoredFonts } from './store'
+import type { Storage } from './shared'
 
 export default plugin<{ jsonStorage: Storage }>({
 	jsonStorage: {
