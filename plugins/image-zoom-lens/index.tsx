@@ -437,29 +437,52 @@ export default plugin<{ jsonStorage: Settings }>({
 				(exports: any) => {
 					try {
 						if (typeof exports?.openMediaModal === 'function') {
-							foundOpen =
-								wrapOpenMediaModal(
-									exports,
-									'openMediaModal',
-									onError,
-									cleanup,
-								) || foundOpen
+							foundOpen = wrapOpenMediaModal(exports, 'openMediaModal', onError, cleanup) || foundOpen
 						}
-						// some bundles expose the opener as default
 						if (typeof exports?.default?.openMediaModal === 'function') {
 							foundOpen =
-								wrapOpenMediaModal(
-									exports.default,
-									'openMediaModal',
-									onError,
-									cleanup,
-								) || foundOpen
+								wrapOpenMediaModal(exports.default, 'openMediaModal', onError, cleanup) || foundOpen
+						}
+						// wrap sibling component exports that may be the modal itself
+						for (const parent of [exports, exports?.default]) {
+							if (!parent || typeof parent !== 'object') continue
+							for (const key of Object.keys(parent)) {
+								const val = (parent as any)[key]
+								if (typeof val !== 'function' || (val as any).__vzLensWrapped) continue
+								const name = String((val as any).name || (val as any).displayName || key)
+								if (!/media|image|viewer|zoom|carousel/i.test(name)) continue
+								if (/open|close|hide|dismiss/i.test(name)) continue
+								try {
+									if (val.prototype?.render) {
+										const proto = val.prototype
+										const originalRender = proto.render
+										if (typeof originalRender === 'function' && !(originalRender as any).__vzLensWrapped) {
+											cleanup(afterLoose(proto, 'render', (result: any) => {
+												try {
+													if (!currentSettings().enabled) return result
+													if (!result || typeof result !== 'object') return result
+													return createElement(ZoomLensOverlay, { uri: lastImageUri, children: result })
+												} catch (e) { onError(e, name + ' render after'); return result }
+											}))
+											;(originalRender as any).__vzLensWrapped = true
+											foundModal = true
+										}
+										continue
+									}
+									const wrapped = wrapMediaModalComponent(val, onError)
+									if (wrapped && wrapped !== val) {
+										;(parent as any)[key] = wrapped
+										foundModal = true
+										cleanup(() => { try { if ((parent as any)[key] === wrapped) (parent as any)[key] = val } catch (e) { onError(e, 'restore ' + name) } })
+									}
+								} catch {}
+							}
 						}
 					} catch (e) {
 						onError(e, 'patch openMediaModal module')
 					}
 				},
-				{ max: 5 },
+				{ max: 10 },
 			),
 		)
 
