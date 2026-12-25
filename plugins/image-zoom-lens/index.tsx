@@ -355,6 +355,8 @@ function wrapMediaModalComponent(
 	return wrapped
 }
 
+let loggedOpenProps = false
+
 function wrapOpenMediaModal(
 	mod: any,
 	key: string,
@@ -367,8 +369,33 @@ function wrapOpenMediaModal(
 	cleanup(
 		beforeLoose(mod, key, (args: any[]) => {
 			try {
+				const props = args?.[0]
 				const uri = uriFromOpenArgs(args)
 				if (uri) lastImageUri = uri
+				// one-time debug to see what the viewer props look like on this build
+				if (!loggedOpenProps && props && typeof props === 'object') {
+					loggedOpenProps = true
+					const keys = Object.keys(props).slice(0, 20).join(',')
+					onError(new Error(`openMediaModal props: ${keys}`), 'debug')
+				}
+				// wrap known render props so the loupe mounts inside the modal
+				if (props && typeof props === 'object' && currentSettings().enabled) {
+					for (const renderKey of ['renderItem', 'renderPage', 'children']) {
+						const val = (props as any)[renderKey]
+						if (typeof val === 'function' && !(val as any).__vzLensWrapped) {
+							const orig = val
+							const wrapped = (...rargs: any[]) => {
+								const out = orig(...rargs)
+								if (!out || typeof out !== 'object') return out
+								const itemUri =
+									pickUri(rargs?.[0]?.item) ?? pickUri(rargs?.[0]) ?? lastImageUri
+								return createElement(ZoomLensOverlay, { uri: itemUri, children: out })
+							}
+							;(wrapped as any).__vzLensWrapped = true
+							;(props as any)[renderKey] = wrapped
+						}
+					}
+				}
 			} catch (e) {
 				onError(e, 'openMediaModal before')
 			}
@@ -490,6 +517,62 @@ export default plugin<{ jsonStorage: Settings }>({
 				{ max: 5 },
 			),
 		)
+
+		// extra name probes for builds where the modal is not named MediaModal
+		for (const name of ['MediaViewer', 'ImageModal', 'ZoomableMediaModal']) {
+			cleanup(
+				getModules(
+					withName(name),
+					(exports: any) => {
+						try {
+							const candidates: Array<[any, string]> = [
+								[exports, 'default'],
+								[exports, name],
+								[exports?.default, 'default'],
+							]
+							for (const [parent, key] of candidates) {
+								const comp = parent?.[key]
+								if (typeof comp !== 'function' || (comp as any).__vzLensWrapped) continue
+								if (comp.prototype?.render) {
+									const proto = comp.prototype
+									const originalRender = proto.render
+									if (typeof originalRender === 'function' && !(originalRender as any).__vzLensWrapped) {
+										cleanup(afterLoose(proto, 'render', (result: any) => {
+											try {
+												if (!currentSettings().enabled) return result
+												if (!result || typeof result !== 'object') return result
+												return createElement(ZoomLensOverlay, { uri: lastImageUri, children: result })
+											} catch (e) {
+												onError(e, `${name} render after`)
+												return result
+											}
+										}))
+										;(originalRender as any).__vzLensWrapped = true
+										foundModal = true
+									}
+									continue
+								}
+								const wrapped = wrapMediaModalComponent(comp, onError)
+								if (wrapped && wrapped !== comp) {
+									parent[key] = wrapped
+									foundModal = true
+									cleanup(() => {
+										try {
+											if (parent[key] === wrapped) parent[key] = comp
+										} catch (e) {
+											onError(e, `restore ${name}`)
+										}
+									})
+								}
+							}
+						} catch (e) {
+							onError(e, `patch ${name}`)
+						}
+					},
+					{ max: 5 },
+				),
+			)
+		}
 
 		// fallback: some builds expose the modal under a different export name
 		cleanup(
