@@ -449,7 +449,27 @@ export default plugin<{ jsonStorage: Settings }>({
 						]
 						for (const [parent, key] of candidates) {
 							const comp = parent?.[key]
-							if (typeof comp !== 'function' || comp.__vzLensWrapped) continue
+							if (typeof comp !== 'function' || (comp as any).__vzLensWrapped) continue
+							// class component: patch render method
+							if (comp.prototype?.render) {
+								const proto = comp.prototype
+								const originalRender = proto.render
+								if (typeof originalRender === 'function' && !(originalRender as any).__vzLensWrapped) {
+									cleanup(afterLoose(proto, 'render', (result: any) => {
+										try {
+											if (!currentSettings().enabled) return result
+											if (!result || typeof result !== 'object') return result
+											return createElement(ZoomLensOverlay, { uri: lastImageUri, children: result })
+										} catch (e) {
+											onError(e, 'MediaModal render after')
+											return result
+										}
+									}))
+									;(originalRender as any).__vzLensWrapped = true
+									foundModal = true
+								}
+								continue
+							}
 							const wrapped = wrapMediaModalComponent(comp, onError)
 							if (wrapped && wrapped !== comp) {
 								parent[key] = wrapped
@@ -504,13 +524,15 @@ export default plugin<{ jsonStorage: Settings }>({
 			),
 		)
 
-		if (!foundOpen && !foundModal) {
-			// modules may load later; getModules callbacks above will still run.
-			// log once so missing viewer hooks are visible in debug logs.
-			plugin.reportError(
-				'[image-zoom-lens] no media viewer module found yet (waiting for MediaModal/openMediaModal)',
-			)
-		}
+		// getModules callbacks fire when modules appear, so only warn if still missing later
+		const statusTimer = setTimeout(() => {
+			if (!foundOpen && !foundModal) {
+				plugin.reportError(
+					'[image-zoom-lens] media viewer module not found (expected openMediaModal/MediaModal)',
+				)
+			}
+		}, 5000)
+		cleanup(() => clearTimeout(statusTimer))
 	},
 
 	SettingsComponent,
