@@ -443,6 +443,18 @@ export default plugin<{ jsonStorage: Settings }>({
 							foundOpen =
 								wrapOpenMediaModal(exports.default, 'openMediaModal', onError, cleanup) || foundOpen
 						}
+						// one-time debug: list export names to identify the modal component
+						if (!(globalThis as any).__vzLensLoggedExports) {
+							(globalThis as any).__vzLensLoggedExports = true
+							try {
+								const names = [exports, exports?.default]
+									.filter((v) => v && typeof v === 'object')
+									.flatMap((v) => Object.keys(v as object))
+									.filter((k) => /media|modal|image|viewer|zoom|carousel|open/i.test(k))
+									.slice(0, 30)
+								onError(new Error(`module exports: ${names.join(',') || '(none)'}`), 'debug')
+							} catch {}
+						}
 						// wrap sibling component exports that may be the modal itself
 						for (const parent of [exports, exports?.default]) {
 							if (!parent || typeof parent !== 'object') continue
@@ -636,8 +648,12 @@ export default plugin<{ jsonStorage: Settings }>({
 				plugin.reportError(
 					'[image-zoom-lens] media viewer module not found (expected openMediaModal/MediaModal)',
 				)
+			} else if (foundOpen && !foundModal) {
+				plugin.reportError(
+					'[image-zoom-lens] openMediaModal found but no modal component hooked',
+				)
 			}
-		}, 5000)
+		}, 12000)
 		cleanup(() => clearTimeout(statusTimer))
 	},
 
