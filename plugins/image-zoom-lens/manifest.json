@@ -4,7 +4,7 @@
 	"name": "Image Zoom Lens",
 	"description": "Hold an image in the media viewer to see a zoomed loupe that follows your pointer.",
 	"author": "hakuxyz <288539929670189058> (https://github.com/hakuxyz \"GitHub\")",
-	"version": "1.0.5",
+	"version": "1.0.6",
 	"icon": "ImageIcon",
 	"dependencies": {
 		"valenced.api": {

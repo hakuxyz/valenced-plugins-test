@@ -656,12 +656,15 @@ export default plugin<{ jsonStorage: Settings }>({
 							try {
 								if (!currentSettings().enabled) return el
 								if (!props || typeof props !== 'object') return el
-								// match the exact media modal props shape we observed
+								// match the media modal props shape we observed
 								const hasSources = Array.isArray((props as any).initialSources)
-								const hasOrigin = 'originViewOrOriginLayout' in (props as any)
-								if (!hasSources || !hasOrigin) return el
+								if (!hasSources) return el
 								if ((props as any).__vzLensWrapped) return el
 								const uri = pickUri((props as any).initialSources?.[(props as any).initialIndex ?? 0] ?? (props as any).initialSources?.[0]) ?? lastImageUri
+								if (!(globalThis as any).__vzLensLoggedHook) {
+									(globalThis as any).__vzLensLoggedHook = true
+									onError(new Error(`createElement hook hit: ${String((type as any)?.name || (type as any)?.displayName || typeof type)}`), 'debug')
+								}
 								foundModal = true
 								return createElement(ZoomLensOverlay, { uri, children: el })
 							} catch {
@@ -681,15 +684,11 @@ export default plugin<{ jsonStorage: Settings }>({
 			),
 		)
 
-		// getModules callbacks fire when modules appear, so only warn if still missing later
+		// quiet status timer (no noisy warning when openMediaModal was found)
 		const statusTimer = setTimeout(() => {
 			if (!foundOpen && !foundModal) {
 				plugin.reportError(
 					'[image-zoom-lens] media viewer module not found (expected openMediaModal/MediaModal)',
-				)
-			} else if (foundOpen && !foundModal) {
-				plugin.reportError(
-					'[image-zoom-lens] openMediaModal found but no modal component hooked',
 				)
 			}
 		}, 12000)
