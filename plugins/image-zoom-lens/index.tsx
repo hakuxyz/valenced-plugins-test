@@ -642,6 +642,45 @@ export default plugin<{ jsonStorage: Settings }>({
 			),
 		)
 
+		// targeted fallback: wrap React elements that look like the media modal
+		cleanup(
+			getModules(
+				withProps('createElement', 'cloneElement'),
+				(ReactMod: any) => {
+					try {
+						if (typeof ReactMod.createElement !== 'function') return
+						if ((ReactMod.createElement as any).__vzLensWrapped) return
+						const original = ReactMod.createElement.bind(ReactMod)
+						const wrapped = (type: any, props: any, ...children: any[]) => {
+							const el = original(type, props, ...children)
+							try {
+								if (!currentSettings().enabled) return el
+								if (!props || typeof props !== 'object') return el
+								// match the exact media modal props shape we observed
+								const hasSources = Array.isArray((props as any).initialSources)
+								const hasOrigin = 'originViewOrOriginLayout' in (props as any)
+								if (!hasSources || !hasOrigin) return el
+								if ((props as any).__vzLensWrapped) return el
+								const uri = pickUri((props as any).initialSources?.[(props as any).initialIndex ?? 0] ?? (props as any).initialSources?.[0]) ?? lastImageUri
+								foundModal = true
+								return createElement(ZoomLensOverlay, { uri, children: el })
+							} catch {
+								return el
+							}
+						}
+						;(wrapped as any).__vzLensWrapped = true
+						ReactMod.createElement = wrapped
+						cleanup(() => {
+							try { if (ReactMod.createElement === wrapped) ReactMod.createElement = original } catch {}
+						})
+					} catch (e) {
+						onError(e, 'patch React.createElement')
+					}
+				},
+				{ max: 2 },
+			),
+		)
+
 		// getModules callbacks fire when modules appear, so only warn if still missing later
 		const statusTimer = setTimeout(() => {
 			if (!foundOpen && !foundModal) {
