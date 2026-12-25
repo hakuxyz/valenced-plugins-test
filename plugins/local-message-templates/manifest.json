@@ -1,0 +1,20 @@
+{
+	"format": 1,
+	"id": "hakuxyz.local-message-templates",
+	"name": "Local Message Templates",
+	"description": "Save text templates and insert them into the chat box from a quick picker.",
+	"author": "hakuxyz <288539929670189058> (https://github.com/hakuxyz \"GitHub\")",
+	"version": "1.0.0-debug",
+	"icon": "ChatIcon",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js"
+	}
+}
