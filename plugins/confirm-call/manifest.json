@@ -4,7 +4,7 @@
 	"name": "Confirm Call",
 	"description": "Ask before starting a call, or block accidental calls.",
 	"author": "hakuxyz <288539929670189058> (https://github.com/hakuxyz \"GitHub\")",
-	"version": "1.0.0",
+	"version": "1.0.1",
 	"icon": "PhoneIcon",
 	"dependencies": {
 		"valenced.api": {

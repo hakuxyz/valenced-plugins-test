@@ -20,6 +20,9 @@ type LooseInstead = (
 const insteadLoose = instead as unknown as LooseInstead
 const { AlertActionButton, AlertModal } = Design
 
+// matches the call ring endpoint discord uses to start/ring a call
+const RING_URL = /\/channels\/([^/?#]+)\/call\/ring(?:[/?#]|$)/
+
 let storageCache: Partial<Settings> | undefined
 
 function currentSettings(): Settings {
@@ -28,6 +31,15 @@ function currentSettings(): Settings {
 
 function setCache(next?: Partial<Settings> | null) {
 	storageCache = next ?? undefined
+}
+
+function nothingSent() {
+	return Promise.resolve({
+		ok: true,
+		status: 204,
+		body: undefined,
+		headers: {},
+	})
 }
 
 function confirmCall(
@@ -58,39 +70,24 @@ function confirmCall(
 	}
 }
 
-function patchCallMethod(
-	parent: any,
-	key: string,
-	cleanup: Cleanup,
-	onError: (e: unknown, ctx: string) => void,
-) {
-	const original = parent?.[key]
-	if (typeof original !== 'function') return false
-	if ((original as any).__confirmCallPatched) return false
+interface Http {
+	post(request: { url?: unknown }, ...rest: unknown[]): unknown
+}
 
-	cleanup(
-		insteadLoose(parent, key, (args, orig) => {
-			try {
-				const mode = currentSettings().mode
-				if (mode === 'off') return orig.apply(parent, args)
-				if (mode === 'block') return undefined
-
-				confirmCall(() => {
-					try {
-						orig.apply(parent, args)
-					} catch (e) {
-						onError(e, `call original ${key}`)
-					}
-				}, onError)
-				return undefined
-			} catch (e) {
-				onError(e, `patch ${key}`)
-				return orig.apply(parent, args)
-			}
-		}),
+function httpObjectsOf(exports: unknown): Http[] {
+	const mod = exports as
+		| {
+				post?: unknown
+				HTTP?: { post?: unknown }
+				default?: { post?: unknown; HTTP?: { post?: unknown } }
+		  }
+		| null
+		| undefined
+	const candidates = [mod, mod?.HTTP, mod?.default, mod?.default?.HTTP]
+	return candidates.filter(
+		(candidate): candidate is Http =>
+			!!candidate && typeof (candidate as any).post === 'function',
 	)
-	;(parent[key] as any).__confirmCallPatched = true
-	return true
 }
 
 export default plugin<{ jsonStorage: Settings }>({
@@ -111,47 +108,55 @@ export default plugin<{ jsonStorage: Settings }>({
 		)
 		cleanup(() => setCache(undefined))
 
-		let patched = 0
+		const patched = new WeakSet<object>()
+		let patchedCount = 0
 
-		const tryPatch = (exports: any, label: string) => {
-			try {
-				for (const key of ['call', 'startCall']) {
-					if (typeof exports?.[key] === 'function') {
-						if (patchCallMethod(exports, key, cleanup, onError)) patched++
-					}
-				}
-			} catch (e) {
-				onError(e, label)
+		const patchHttp = (exports: unknown) => {
+			for (const http of httpObjectsOf(exports)) {
+				if (patched.has(http)) continue
+				patched.add(http)
+				cleanup(
+					insteadLoose(
+						http as unknown as Record<string, AnyFunction>,
+						'post',
+						(args, original) => {
+							try {
+								const url = String((args[0] as any)?.url ?? '')
+								if (RING_URL.test(url)) {
+									const mode = currentSettings().mode
+									if (mode === 'block') return nothingSent()
+									if (mode === 'confirm') {
+										confirmCall(() => {
+											try {
+												original.apply(http, args)
+											} catch (e) {
+												onError(e, 'call original post')
+											}
+										}, onError)
+										return nothingSent()
+									}
+								}
+							} catch (e) {
+								onError(e, 'http post hook')
+							}
+							return original.apply(http, args)
+						},
+					),
+				)
+				patchedCount++
 			}
 		}
 
-		// common discord call action module (has call + ring)
+		// same HTTP modules Better Calls uses for the ring endpoint
+		cleanup(getModules(withProps<any>('HTTPResponseError', 'get'), patchHttp))
 		cleanup(
-			getModules(
-				withProps('call', 'ring'),
-				(m: any) => tryPatch(m, 'call+ring'),
-				{ max: 5 },
-			),
-		)
-		// fallback: module that can start calls from private channels
-		cleanup(
-			getModules(
-				withProps('call', 'selectPrivateChannel'),
-				(m: any) => tryPatch(m, 'call+selectPrivateChannel'),
-				{ max: 5 },
-			),
-		)
-		// fallback: direct startCall export
-		cleanup(
-			getModules(withProps('startCall'), (m: any) => tryPatch(m, 'startCall'), {
-				max: 5,
-			}),
+			getModules(withProps<any>('get', 'post', 'del', 'patch'), patchHttp),
 		)
 
 		const timer = setTimeout(() => {
-			if (patched === 0) {
+			if (patchedCount === 0) {
 				plugin.reportError(
-					'[confirm-call] no call module found (expected call/ring or startCall)',
+					'[confirm-call] no HTTP module found (expected post/get HTTP module)',
 				)
 			}
 		}, 5000)
