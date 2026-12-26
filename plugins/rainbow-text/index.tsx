@@ -115,24 +115,27 @@ export default plugin<{ jsonStorage: Settings }>({
 			}
 		}
 
-		cleanup(
-			getModules(
-				withProps('reactParserFor'),
-				(mod: any) => {
-					try {
-						patchRules(mod?.defaultRules)
-						patchRules(mod?.default?.defaultRules)
-					} catch (e) {
-						onError(e, 'patch parser rules')
-					}
-				},
-				{ max: 10 },
-			),
-		)
-
-		if (!patchedAny) {
-			plugin.reportError('[rainbow-text] markdown parser rules not found')
+		const handle = (mod: any) => {
+			try {
+				patchRules(mod?.defaultRules)
+				patchRules(mod?.default?.defaultRules)
+				patchRules(mod?.rules)
+				// some builds export the rules object directly
+				if (mod?.text?.react) patchRules(mod)
+			} catch (e) {
+				onError(e, 'patch parser rules')
+			}
 		}
+
+		cleanup(getModules(withProps('reactParserFor'), handle, { max: 10 }))
+		cleanup(getModules(withProps('defaultRules'), handle, { max: 10 }))
+
+		const timer = setTimeout(() => {
+			if (!patchedAny) {
+				plugin.reportError('[rainbow-text] markdown parser rules not found')
+			}
+		}, 8000)
+		cleanup(() => clearTimeout(timer))
 	},
 
 	SettingsComponent,
