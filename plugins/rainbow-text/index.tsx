@@ -57,6 +57,7 @@ function RainbowChunk(props: { text: string }) {
 	)
 }
 
+let loggedRender = false
 function wrapTextNode(node: any, output: AnyFunction, state: any, original: AnyFunction) {
 	const result = original(node, output, state)
 	try {
@@ -65,8 +66,13 @@ function wrapTextNode(node: any, output: AnyFunction, state: any, original: AnyF
 		if (typeof content !== 'string' || !content) return result
 		// skip whitespace-only chunks to save work
 		if (!/\S/.test(content)) return result
+		if (!loggedRender) {
+			loggedRender = true
+			console.error('[rainbow-text] rendering rainbow chunk: ' + content.slice(0, 30))
+		}
 		return createElement(RainbowChunk, { text: content })
-	} catch {
+	} catch (e) {
+		console.error('[rainbow-text] render error: ' + String(e))
 		return result
 	}
 }

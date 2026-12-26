@@ -4,7 +4,7 @@
 	"name": "Rainbow Text",
 	"description": "Animates message text in a moving rainbow with adjustable speed.",
 	"author": "hakuxyz <288539929670189058> (https://github.com/hakuxyz \"GitHub\")",
-	"version": "1.0.3-debug",
+	"version": "1.0.4-debug",
 	"icon": "TextIcon",
 	"dependencies": {
 		"valenced.api": {
