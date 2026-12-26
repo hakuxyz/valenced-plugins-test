@@ -51,33 +51,45 @@ function brief(value: unknown, depth = 0): unknown {
 	}
 }
 
+function collect(filter: any, label: string, out: Record<string, unknown>) {
+	const mods: Array<Record<string, unknown>> = []
+	let i = 0
+	for (const found of lookupModules(filter)) {
+		mods.push({ label: `${label}${i++}`, exports: found[0] as unknown as Record<string, unknown> })
+	}
+	out[`${label}Count`] = mods.length
+	return mods
+}
+
 export default plugin({
 	start() {
 		const out: Record<string, unknown> = {}
 
-		const modules: Array<{ label: string; exports: Record<string, unknown> }> = []
-		let index = 0
-		for (const found of lookupModules(withProps('reactParserFor'))) {
-			modules.push({ label: `parser${index++}`, exports: found[0] as unknown as Record<string, unknown> })
-		}
-		out.parserModules = modules.map((entry) => entry.label)
+		const candidates = [
+			...collect(withProps('reactParserFor'), 'reactParserFor', out),
+			...collect(withProps('defaultRules'), 'defaultRules', out),
+			...collect(withProps('parse', 'defaultRules'), 'parseDefaultRules', out),
+			...collect(withProps('parseToAST'), 'parseToAST', out),
+			...collect(withProps('RULES'), 'RULES', out),
+			...collect(withProps('MarkdownParser'), 'MarkdownParser', out),
+		]
 
-		for (const entry of modules) {
-			const exports = entry.exports
-			const details: Record<string, unknown> = {
-				keys: Object.keys(exports),
-			}
-			try {
-				details.reactParserForSrc = String(exports.reactParserFor).slice(0, 500)
-			} catch (e) {
-				details.reactParserForSrc = String(e)
-			}
-			try {
-				if (typeof exports.parse === 'function') {
-					details.parseSrc = String(exports.parse).slice(0, 400)
+		const seen = new Set<unknown>()
+		const uniq = candidates.filter((c) => {
+			if (seen.has(c.exports)) return false
+			seen.add(c.exports)
+			return true
+		})
+
+		for (const entry of uniq) {
+			const exports = entry.exports as Record<string, unknown>
+			const details: Record<string, unknown> = { keys: Object.keys(exports).slice(0, 40) }
+			for (const fnName of ['reactParserFor', 'parse', 'parseToAST', 'parseAutoModerationSystemMessageToAST']) {
+				if (typeof exports[fnName] === 'function') {
+					try { details[`${fnName}Src`] = String(exports[fnName]).slice(0, 500) } catch {}
 				}
-			} catch {}
-			const rules = exports.defaultRules as Record<string, unknown> | undefined
+			}
+			const rules = (exports.defaultRules ?? exports.RULES ?? exports.rules) as Record<string, unknown> | undefined
 			if (rules && typeof rules === 'object') {
 				details.ruleNames = Object.keys(rules)
 				const picked: Record<string, unknown> = {}
@@ -88,20 +100,18 @@ export default plugin({
 				}
 				details.pickedRules = picked
 			}
-			out[entry.label] = details
+			out[String(entry.label)] = details
 		}
 
-		// live trial: parse a message and stringify the react tree
-		for (const entry of modules) {
-			const exports = entry.exports
+		// try live parse on any promising module
+		for (const entry of uniq) {
+			const exports = entry.exports as Record<string, unknown>
 			if (typeof exports.reactParserFor !== 'function') continue
-			if (typeof exports.defaultRules !== 'object') continue
+			const rules = (exports.defaultRules ?? exports.RULES) as unknown
+			if (!rules || typeof rules !== 'object') continue
 			try {
-				const parser = (exports.reactParserFor as (r: unknown) => (c: string) => unknown)(
-					exports.defaultRules,
-				)
-				const tree = parser('hello *world* and **bold** `code`')
-				out[`trial:${entry.label}`] = brief(tree)
+				const parser = (exports.reactParserFor as (r: unknown) => (c: string) => unknown)(rules)
+				out[`trial:${entry.label}`] = brief(parser('hello *world* **bold** `code` https://x.y'))
 			} catch (e) {
 				out[`trial:${entry.label}`] = `error: ${String(e)}`
 			}
