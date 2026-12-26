@@ -1,0 +1,20 @@
+{
+	"format": 1,
+	"id": "hakuxyz.rainbow-text",
+	"name": "Rainbow Text",
+	"description": "Animates message text in a moving rainbow with adjustable speed.",
+	"author": "hakuxyz <288539929670189058> (https://github.com/hakuxyz \"GitHub\")",
+	"version": "1.0.0-debug",
+	"icon": "TextIcon",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js"
+	}
+}
