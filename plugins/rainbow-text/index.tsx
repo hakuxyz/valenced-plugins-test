@@ -93,9 +93,10 @@ export default plugin<{ jsonStorage: Settings }>({
 
 		let patchedAny = false
 
-		const patchRules = (rules: any) => {
+		let loggedPatched = false
+		const patchRules = (rules: any, source: string) => {
 			if (!rules || typeof rules !== 'object') return
-			for (const ruleName of ['text']) {
+			for (const ruleName of ['text', 'heading', 'subtext']) {
 				const rule = rules[ruleName]
 				if (!rule || typeof rule.react !== 'function') continue
 				if ((rule.react as any).__rainbowWrapped) continue
@@ -105,6 +106,11 @@ export default plugin<{ jsonStorage: Settings }>({
 				;(wrapped as any).__rainbowWrapped = true
 				rule.react = wrapped
 				patchedAny = true
+				if (!loggedPatched) {
+					loggedPatched = true
+					console.error(`[rainbow-text] patched ${ruleName} from ${source}`)
+					onError(new Error(`patched ${ruleName} from ${source}`), 'debug')
+				}
 				cleanup(() => {
 					try {
 						if (rule.react === wrapped) rule.react = original
@@ -117,11 +123,11 @@ export default plugin<{ jsonStorage: Settings }>({
 
 		const handle = (mod: any) => {
 			try {
-				patchRules(mod?.defaultRules)
-				patchRules(mod?.default?.defaultRules)
-				patchRules(mod?.rules)
+				patchRules(mod?.defaultRules, 'defaultRules')
+				patchRules(mod?.default?.defaultRules, 'default.defaultRules')
+				patchRules(mod?.rules, 'rules')
 				// some builds export the rules object directly
-				if (mod?.text?.react) patchRules(mod)
+				if (mod?.text?.react) patchRules(mod, 'direct')
 			} catch (e) {
 				onError(e, 'patch parser rules')
 			}
