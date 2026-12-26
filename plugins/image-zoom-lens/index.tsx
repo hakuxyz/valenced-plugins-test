@@ -643,42 +643,53 @@ export default plugin<{ jsonStorage: Settings }>({
 		)
 
 		// targeted fallback: wrap React elements that look like the media modal
+		const wrapCreate = (mod: any, key: string) => {
+			try {
+				if (typeof mod?.[key] !== 'function') return
+				if ((mod[key] as any).__vzLensWrapped) return
+				const original = mod[key].bind(mod)
+				const wrapped = (type: any, props: any, ...rest: any[]) => {
+					const el = original(type, props, ...rest)
+					try {
+						if (!currentSettings().enabled) return el
+						if (!props || typeof props !== 'object') return el
+						const hasSources = Array.isArray((props as any).initialSources)
+						if (!hasSources) return el
+						if ((props as any).__vzLensWrapped) return el
+						const uri = pickUri((props as any).initialSources?.[(props as any).initialIndex ?? 0] ?? (props as any).initialSources?.[0]) ?? lastImageUri
+						if (!(globalThis as any).__vzLensLoggedHook) {
+							;(globalThis as any).__vzLensLoggedHook = true
+							onError(new Error(`createElement hook hit: ${String((type as any)?.name || (type as any)?.displayName || typeof type)}`), 'debug')
+						}
+						foundModal = true
+						return createElement(ZoomLensOverlay, { uri, children: el })
+					} catch {
+						return el
+					}
+				}
+				;(wrapped as any).__vzLensWrapped = true
+				mod[key] = wrapped
+				cleanup(() => { try { if (mod[key] === wrapped) mod[key] = original } catch {} })
+			} catch (e) {
+				onError(e, `patch React.${key}`)
+			}
+		}
+
 		cleanup(
 			getModules(
 				withProps('createElement', 'cloneElement'),
 				(ReactMod: any) => {
-					try {
-						if (typeof ReactMod.createElement !== 'function') return
-						if ((ReactMod.createElement as any).__vzLensWrapped) return
-						const original = ReactMod.createElement.bind(ReactMod)
-						const wrapped = (type: any, props: any, ...children: any[]) => {
-							const el = original(type, props, ...children)
-							try {
-								if (!currentSettings().enabled) return el
-								if (!props || typeof props !== 'object') return el
-								// match the media modal props shape we observed
-								const hasSources = Array.isArray((props as any).initialSources)
-								if (!hasSources) return el
-								if ((props as any).__vzLensWrapped) return el
-								const uri = pickUri((props as any).initialSources?.[(props as any).initialIndex ?? 0] ?? (props as any).initialSources?.[0]) ?? lastImageUri
-								if (!(globalThis as any).__vzLensLoggedHook) {
-									(globalThis as any).__vzLensLoggedHook = true
-									onError(new Error(`createElement hook hit: ${String((type as any)?.name || (type as any)?.displayName || typeof type)}`), 'debug')
-								}
-								foundModal = true
-								return createElement(ZoomLensOverlay, { uri, children: el })
-							} catch {
-								return el
-							}
-						}
-						;(wrapped as any).__vzLensWrapped = true
-						ReactMod.createElement = wrapped
-						cleanup(() => {
-							try { if (ReactMod.createElement === wrapped) ReactMod.createElement = original } catch {}
-						})
-					} catch (e) {
-						onError(e, 'patch React.createElement')
-					}
+					wrapCreate(ReactMod, 'createElement')
+				},
+				{ max: 2 },
+			),
+		)
+		cleanup(
+			getModules(
+				withProps('jsx', 'jsxs'),
+				(JsxMod: any) => {
+					wrapCreate(JsxMod, 'jsx')
+					wrapCreate(JsxMod, 'jsxs')
 				},
 				{ max: 2 },
 			),
