@@ -1,0 +1,19 @@
+{
+	"format": 1,
+	"id": "hakuxyz.rainbow-probe",
+	"name": "Rainbow Probe",
+	"description": "Temporary probe that dumps markdown render modules for development.",
+	"author": "hakuxyz <288539929670189058> (https://github.com/hakuxyz \"GitHub\")",
+	"version": "0.0.1",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js"
+	}
+}
