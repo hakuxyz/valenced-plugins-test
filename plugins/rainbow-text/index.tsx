@@ -11,6 +11,7 @@ type Cleanup = (...fns: Array<() => unknown>) => void
 type AnyFunction = (...args: any[]) => any
 
 let storageCache: Partial<Settings> | undefined
+let report: ((msg: string) => void) | undefined
 
 function currentSettings(): Settings {
 	return mergeSettings(storageCache)
@@ -68,9 +69,9 @@ function wrapTextNode(node: any, output: AnyFunction, state: any, original: AnyF
 		if (!/\S/.test(content)) return result
 		if (!loggedRender) {
 			loggedRender = true
-			console.error('[rainbow-text] rendering rainbow chunk: ' + content.slice(0, 30))
+		console.error('[rainbow-text] rendering rainbow chunk: ' + content.slice(0, 30))
 		}
-		return createElement(RainbowChunk, { text: content })
+		return createElement(RNText, { style: { color: '#ff2d55' } }, content)
 	} catch (e) {
 		console.error('[rainbow-text] render error: ' + String(e))
 		return result
@@ -86,6 +87,7 @@ export default plugin<{ jsonStorage: Settings }>({
 	start({ cleanup, jsonStorage: storage, plugin }) {
 		const onError = (error: unknown, ctx: string) =>
 			plugin.reportError(`[rainbow-text] ${ctx}: ${getErrorStack(error)}`)
+		report = (msg: string) => plugin.reportError(msg)
 
 		storageCache = storage.cache as Partial<Settings> | undefined
 		cleanup(
@@ -95,6 +97,7 @@ export default plugin<{ jsonStorage: Settings }>({
 		)
 		cleanup(() => {
 			storageCache = undefined
+			report = undefined
 		})
 
 		let patchedAny = false
