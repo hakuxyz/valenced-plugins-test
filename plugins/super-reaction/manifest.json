@@ -1,0 +1,20 @@
+{
+	"format": 1,
+	"id": "hakuxyz.super-reaction",
+	"name": "Super Reaction",
+	"description": "Makes double-tap reactions use Super Reactions (Nitro required).",
+	"author": "hakuxyz <288539929670189058> (https://github.com/hakuxyz \"GitHub\")",
+	"version": "1.0.0",
+	"icon": "StarIcon",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js"
+	}
+}
