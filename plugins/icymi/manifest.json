@@ -1,0 +1,20 @@
+{
+	"format": 1,
+	"id": "hakuxyz.icymi",
+	"name": "ICYMI",
+	"description": "See missed mentions and unread channels in one place.",
+	"author": "hakuxyz <288539929670189058> (https://github.com/hakuxyz \"GitHub\")",
+	"version": "1.0.0",
+	"icon": "InboxIcon",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js"
+	}
+}
