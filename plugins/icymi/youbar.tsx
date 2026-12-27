@@ -86,7 +86,8 @@ export function patchYouBar(
 									accessibilityLabel="ICYMI"
 									onPress={() =>
 										RootNavigationRef.getRootNavigationRef()?.navigate(
-											IcymiRoute,
+											'settings',
+											{ screen: IcymiRoute },
 										)
 									}
 								/>
