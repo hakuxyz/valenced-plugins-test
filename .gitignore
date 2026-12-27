@@ -12,3 +12,8 @@ node_modules/
 .DS_Store
 .idea/
 *.iml
+
+# Agent files
+.agent/
+.opencode/
+AGENTS.md

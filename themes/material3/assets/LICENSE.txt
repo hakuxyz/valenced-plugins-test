@@ -1,0 +1,11 @@
+Icon artwork in this pack:
+
+- Material Symbols by Google
+  Copyright Google LLC, licensed under the Apache License, Version 2.0
+  https://github.com/google/material-design-icons
+
+- minus-circle (Material Design Icons) by Pictogrammers
+  Copyright Pictogrammers, licensed under the Apache License, Version 2.0
+  https://github.com/Templarian/MaterialDesign
+
+Full license text: https://www.apache.org/licenses/LICENSE-2.0

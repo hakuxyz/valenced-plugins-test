@@ -1,0 +1,22 @@
+{
+	"format": 1,
+	"id": "hakuxyz.material3",
+	"name": "Material 3",
+	"description": "Material Symbols icon packs for Valenced.",
+	"author": "hakuxyz <288539929670189058> (https://github.com/hakuxyz \"GitHub\")",
+	"version": "1.0.0-debug",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		},
+		"valenced.api.themes": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js"
+	}
+}
