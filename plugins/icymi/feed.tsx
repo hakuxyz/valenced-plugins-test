@@ -17,6 +17,7 @@ import {
 	View,
 } from 'react-native'
 import { collectMissed, formatAge, hydrateItem, jumpToChannel } from './data'
+import { renderMarkdown } from './markdown'
 import { ServersRoute } from './routes'
 import { currentSettings } from './shared'
 import type { ImageRef, MissedItem, MissedMessage } from './data'
@@ -45,7 +46,7 @@ const styles = StyleSheet.create({
 	card: { gap: 10 },
 	row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
 	meta: { flex: 1 },
-	message: { marginTop: -4 },
+	message: { marginTop: -4, lineHeight: 22 },
 	divider: { height: 1, backgroundColor: 'rgba(128,128,128,0.25)' },
 	images: { flexDirection: 'row', gap: 6 },
 	image: { flex: 1, borderRadius: 8, backgroundColor: 'rgba(0,0,0,0.25)' },
@@ -351,8 +352,8 @@ function MessageBlock({
 				{tail}
 			</Text>
 			{message.content !== '' && (
-				<Text variant="body-md/normal" style={styles.message} numberOfLines={4}>
-					{message.content}
+				<Text variant="body-md/normal" style={styles.message} numberOfLines={6}>
+					{renderMarkdown(message.content)}
 				</Text>
 			)}
 			<MessageImages images={message.images} />
