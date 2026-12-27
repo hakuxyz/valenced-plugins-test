@@ -1,4 +1,5 @@
 import { ToastActionCreators } from '@valenced/discord/actions'
+import { onFluxEventDispatched } from '@valenced/discord/flux'
 import { getModules } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
 import { instead } from '@valenced/patcher'
@@ -21,10 +22,8 @@ function toast(text: string): void {
 }
 
 // burst is reaction type 1 on mobile; normal is 0/undefined
-function forceBurst(args: any[]): any[] {
+function forceBurstArgs(args: any[]): any[] {
 	const next = [...args]
-
-	// single object arg: { channelId, messageId, emoji, burst, ... }
 	if (
 		next.length === 1 &&
 		next[0] &&
@@ -37,16 +36,12 @@ function forceBurst(args: any[]): any[] {
 		next[0] = { ...o, burst: true, reactionType: 1, isBurstReaction: true }
 		return next
 	}
-
-	// common shape: (channelId, messageId, emoji, location, options/burst)
 	const last = next[next.length - 1]
 	if (last && typeof last === 'object' && !Array.isArray(last)) {
 		if (last.burst === true || last.reactionType === 1) return args
 		next[next.length - 1] = { ...last, burst: true, reactionType: 1 }
 		return next
 	}
-
-	// some builds pass burst as a separate arg
 	for (let i = 3; i < next.length; i++) {
 		if (typeof next[i] === 'boolean') {
 			if (next[i] === true) return args
@@ -54,17 +49,16 @@ function forceBurst(args: any[]): any[] {
 			return next
 		}
 	}
-
 	return args
 }
 
-function patchAddReaction(cleanup: Cleanup, mod: any, name: string): void {
+function patchFn(cleanup: Cleanup, mod: any, name: string): void {
 	const fn = mod?.[name]
 	if (typeof fn !== 'function') return
 	cleanup(
 		insteadLoose(mod, name, (args, original) => {
 			try {
-				return original(...forceBurst(args))
+				return original(...forceBurstArgs(args))
 			} catch {
 				return original(...args)
 			}
@@ -76,28 +70,41 @@ function patchAddReaction(cleanup: Cleanup, mod: any, name: string): void {
 export default plugin({
 	start({ cleanup }) {
 		patched = 0
-		// module usually exports addReaction/removeReaction together
+
+		// try known action names (may be minified away on this build)
+		for (const names of [
+			['addReaction', 'removeReaction'],
+			['addReaction'],
+			['addBurstReaction'],
+		]) {
+			cleanup(
+				getModules(
+					withProps(...(names as [string, ...string[]])),
+					(mod: any) => {
+						for (const n of names) patchFn(cleanup, mod, n)
+					},
+					{ max: 10 },
+				) as any,
+			)
+		}
+
+		// fallback: flip optimistic add dispatches to burst
 		cleanup(
-			getModules(
-				withProps('addReaction', 'removeReaction'),
-				(mod: any) => {
-					patchAddReaction(cleanup, mod, 'addReaction')
-					patchAddReaction(cleanup, mod, 'addBurstReaction')
-				},
-				{ max: 10 },
-			) as any,
+			onFluxEventDispatched('MESSAGE_REACTION_ADD', (payload: any) => {
+				try {
+					if (!payload || payload.reactionType === 1 || payload.burst)
+						return payload
+					// only touch local/optimistic adds, not server echoes
+					if (payload.optimistic === false) return payload
+					payload.reactionType = 1
+					payload.burst = true
+					return payload
+				} catch {
+					return payload
+				}
+			}),
 		)
-		// some builds expose it under a different module shape
-		cleanup(
-			getModules(
-				withProps('addReaction'),
-				(mod: any) => {
-					if (typeof mod?.removeReaction === 'function') return
-					patchAddReaction(cleanup, mod, 'addReaction')
-				},
-				{ max: 10 },
-			) as any,
-		)
+
 		toast(`Super Reaction: hooked ${patched}`)
 	},
 })

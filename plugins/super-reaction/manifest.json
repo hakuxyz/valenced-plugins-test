@@ -4,7 +4,7 @@
 	"name": "Super Reaction",
 	"description": "Makes double-tap reactions use Super Reactions (Nitro required).",
 	"author": "hakuxyz <288539929670189058> (https://github.com/hakuxyz \"GitHub\")",
-	"version": "1.0.1",
+	"version": "1.0.2",
 	"icon": "StarIcon",
 	"dependencies": {
 		"valenced.api": {
