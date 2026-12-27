@@ -106,6 +106,7 @@ export default function FeedScreen() {
 	const settings = currentSettings()
 	const [items, setItems] = useState<MissedItem[]>([])
 	const [failed, setFailed] = useState(false)
+	const [notice, setNotice] = useState<string | null>(null)
 
 	// bumped on every refresh and on unmount, so stale workers stop updating
 	const runRef = useRef(0)
@@ -116,6 +117,7 @@ export default function FeedScreen() {
 			const found = collectMissed(settings)
 			setItems(found)
 			setFailed(false)
+			setNotice(null)
 			// the flux cache is empty for channels the user never opened, so the
 			// text and images arrive right after the list itself
 			const queue = found.filter(
@@ -126,11 +128,18 @@ export default function FeedScreen() {
 			const worker = async () => {
 				while (run === runRef.current && next < queue.length) {
 					const item = queue[next++]
-					const fresh = await hydrateItem(item)
-					if (run !== runRef.current || !fresh) continue
-					setItems(prev =>
-						prev.map(p => (p.channelId === fresh.channelId ? fresh : p)),
-					)
+					try {
+						const fresh = await hydrateItem(item)
+						if (run !== runRef.current || !fresh) continue
+						setItems(prev =>
+							prev.map(p => (p.channelId === fresh.channelId ? fresh : p)),
+						)
+					} catch (error) {
+						// one line beats a silent feed of bare mention counts
+						const message = String((error as Error)?.message ?? error)
+						if (run === runRef.current)
+							setNotice(prev => prev ?? `messages unavailable (${message})`)
+					}
 				}
 			}
 			void Promise.all([worker(), worker(), worker(), worker()])
@@ -176,6 +185,12 @@ export default function FeedScreen() {
 							/>
 						)}
 					</View>
+
+					{notice && (
+						<Text variant="body-sm/normal" style={styles.hint}>
+							{notice}
+						</Text>
+					)}
 
 					{failed ? (
 						<Text variant="body-md/normal" style={styles.hint}>

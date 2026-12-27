@@ -252,12 +252,16 @@ async function fetchChannelMessages(
 	limit: number,
 ): Promise<any[]> {
 	const token = String(store('AuthenticationStore')?.getToken?.() ?? '')
-	if (!token) return []
+	if (!token) throw new Error('no session token')
 	const response = await fetch(
 		`https://discord.com/api/v9/channels/${channelId}/messages?limit=${limit}`,
 		{ headers: { Authorization: token } },
 	)
-	if (!response.ok) return []
+	if (!response.ok) {
+		// a channel we may not read is not a failure of the whole feed
+		if (response.status === 403 || response.status === 404) return []
+		throw new Error(`discord answered ${response.status}`)
+	}
 	const data = await response.json()
 	return Array.isArray(data) ? data : []
 }
@@ -266,22 +270,18 @@ async function fetchChannelMessages(
 export async function hydrateItem(
 	item: MissedItem,
 ): Promise<MissedItem | undefined> {
-	try {
-		const raw = await fetchChannelMessages(item.channelId, 30)
-		if (raw.length === 0) return
-		// the api answers newest first, the cache is oldest first
-		const list = raw.slice().reverse()
-		const last = toMissedMessage(list[list.length - 1])
-		const me = currentUser()
-		const mentions = me ? parseMentionMessages(list, me) : []
-		if (!last && mentions.length === 0) return
-		return {
-			...item,
-			lastMessage: last ?? item.lastMessage,
-			mentionMessages: mentions.length > 0 ? mentions : item.mentionMessages,
-		}
-	} catch {
-		return
+	const raw = await fetchChannelMessages(item.channelId, 30)
+	if (raw.length === 0) return
+	// the api answers newest first, the cache is oldest first
+	const list = raw.slice().reverse()
+	const last = toMissedMessage(list[list.length - 1])
+	const me = currentUser()
+	const mentions = me ? parseMentionMessages(list, me) : []
+	if (!last && mentions.length === 0) return
+	return {
+		...item,
+		lastMessage: last ?? item.lastMessage,
+		mentionMessages: mentions.length > 0 ? mentions : item.mentionMessages,
 	}
 }
 
