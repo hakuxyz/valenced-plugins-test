@@ -188,12 +188,19 @@ function toMissedMessage(msg: any): MissedMessage | undefined {
 		const images = collectImages(msg)
 		// an image only message still deserves a card
 		if (!content && images.length === 0) return
+		// the flux cache carries ms, the rest api carries an iso string
+		const raw = msg?.timestamp
+		const stamp =
+			typeof raw === 'string' ? Date.parse(raw) : Number(raw ?? Date.now())
 		return {
 			author: String(
 				msg?.author?.globalName ?? msg?.author?.username ?? 'Someone',
 			),
 			content,
-			ageMs: Math.max(0, Date.now() - Number(msg?.timestamp ?? Date.now())),
+			ageMs: Math.max(
+				0,
+				Date.now() - (Number.isFinite(stamp) ? stamp : Date.now()),
+			),
 			reactions: countReactions(msg),
 			images,
 		}

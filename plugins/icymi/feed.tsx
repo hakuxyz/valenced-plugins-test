@@ -123,16 +123,18 @@ export default function FeedScreen() {
 			const found = collectMissed(settings)
 			setItems(found)
 			setFailed(false)
-			// the flux cache is empty for channels the user never opened, so the
-			// text and images arrive right after the list itself
-			const queue = found.filter(
-				item =>
-					!item.lastMessage || (item.mentions > 0 && !item.mentionMessages),
-			)
+			// only the cards on screen get fetched: discord rate limits this endpoint
+			const queue = found
+				.slice(0, 60)
+				.filter(
+					item =>
+						!item.lastMessage || (item.mentions > 0 && !item.mentionMessages),
+				)
 			setProgress({ done: 0, total: queue.length, filled: 0 })
 			let next = 0
+			let stopped = false
 			const worker = async () => {
-				while (run === runRef.current && next < queue.length) {
+				while (!stopped && run === runRef.current && next < queue.length) {
 					const item = queue[next++]
 					try {
 						const fresh = await hydrateItem(item)
@@ -147,8 +149,9 @@ export default function FeedScreen() {
 							prev.map(p => (p.channelId === fresh.channelId ? fresh : p)),
 						)
 					} catch (error) {
-						// one line beats a silent feed of bare mention counts
 						const message = String((error as Error)?.message ?? error)
+						// discord says stop, hammering only makes it worse
+						if (message.includes('429')) stopped = true
 						if (run === runRef.current)
 							setProgress(p =>
 								p ? { ...p, done: p.done + 1, error: p.error ?? message } : p,
@@ -156,7 +159,7 @@ export default function FeedScreen() {
 					}
 				}
 			}
-			void Promise.all([worker(), worker(), worker(), worker()])
+			void Promise.all([worker(), worker()])
 		} catch {
 			setItems([])
 			setFailed(true)
