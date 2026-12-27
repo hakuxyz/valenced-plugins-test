@@ -1,7 +1,7 @@
 import Page from '@valenced/components/Page'
 import { ActionSheetActionCreators } from '@valenced/discord/actions'
 import { Design } from '@valenced/discord/design'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import { getGuildName, listChannels } from './data'
 import { currentSettings, LEVEL_LABEL, LEVELS, patchSettings } from './shared'
@@ -22,13 +22,6 @@ const {
 
 const EMOJI: Record<Level, string> = { less: '😐', 'as-is': '🙂', more: '🥰' }
 
-// built once: creating elements at module load never touches discord internals
-const LEVEL_ITEMS = LEVELS.map(id => ({
-	id,
-	label: LEVEL_LABEL[id],
-	icon: <Text variant="body-sm/normal">{EMOJI[id]}</Text>,
-}))
-
 const styles = StyleSheet.create({
 	control: { padding: 12 },
 	hint: { opacity: 0.6, marginTop: 8 },
@@ -43,8 +36,18 @@ function LevelControl({
 	value: Level
 	onChange(level: Level): void
 }) {
+	// built on first render: reading Design at module load throws while startup is still running
+	const items = useMemo(
+		() =>
+			LEVELS.map(id => ({
+				id,
+				label: LEVEL_LABEL[id],
+				icon: <Text variant="body-sm/normal">{EMOJI[id]}</Text>,
+			})),
+		[],
+	)
 	const state = useSegmentedControlState({
-		items: LEVEL_ITEMS,
+		items,
 		pageWidth: 0,
 		defaultIndex: LEVELS.indexOf(value),
 		onSetActiveIndex: index => onChange(LEVELS[index]),
