@@ -101,25 +101,25 @@ function token(match: RegExpExecArray, key: number): ReactNode {
 	if (match[3] !== undefined)
 		return (
 			<Text key={key} style={styles.bold}>
-				{match[3]}
+				{renderMarkdown(match[3])}
 			</Text>
 		)
 	if (match[4] !== undefined)
 		return (
 			<Text key={key} style={styles.underline}>
-				{match[4]}
+				{renderMarkdown(match[4])}
 			</Text>
 		)
 	if (match[5] !== undefined)
 		return (
 			<Text key={key} style={styles.strike}>
-				{match[5]}
+				{renderMarkdown(match[5])}
 			</Text>
 		)
 	if (match[6] !== undefined)
 		return (
 			<Text key={key} style={styles.italic}>
-				{match[6]}
+				{renderMarkdown(match[6])}
 			</Text>
 		)
 	if (match[7] !== undefined)

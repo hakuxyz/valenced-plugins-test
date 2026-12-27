@@ -44,12 +44,30 @@ const styles = StyleSheet.create({
 	},
 	hint: { opacity: 0.6, marginTop: 8 },
 	card: { gap: 10 },
+	// a quiet surface behind the message text keeps long recaps readable
+	blocks: {
+		backgroundColor: 'rgba(128,128,128,0.10)',
+		borderRadius: 10,
+		padding: 10,
+		gap: 10,
+	},
 	row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
 	meta: { flex: 1 },
 	message: { marginTop: -4, lineHeight: 22 },
 	divider: { height: 1, backgroundColor: 'rgba(128,128,128,0.25)' },
 	images: { flexDirection: 'row', gap: 6 },
 	image: { flex: 1, borderRadius: 8, backgroundColor: 'rgba(0,0,0,0.25)' },
+	imageFrame: { flex: 1, position: 'relative' },
+	imageMore: {
+		position: 'absolute',
+		right: 6,
+		bottom: 6,
+		backgroundColor: 'rgba(0,0,0,0.72)',
+		borderRadius: 10,
+		paddingHorizontal: 8,
+		paddingVertical: 2,
+	},
+	imageMoreText: { color: '#ffffff' },
 	actions: { flexDirection: 'row', gap: 8 },
 	action: { flex: 1 },
 	avatar: { width: 40, height: 40, borderRadius: 20 },
@@ -292,7 +310,7 @@ function FeedCard({ item }: { item: MissedItem }) {
 						: 'unread'}
 				</Text>
 			) : (
-				<>
+				<View style={styles.blocks}>
 					{blocks.map((block, index) => (
 						<Fragment key={`${block.message.ageMs}:${index}`}>
 							{index > 0 && <View style={styles.divider} />}
@@ -304,7 +322,7 @@ function FeedCard({ item }: { item: MissedItem }) {
 							{`Showing ${blocks.length} of ${item.mentions} mentions in this channel.`}
 						</Text>
 					)}
-				</>
+				</View>
 			)}
 
 			<View style={styles.actions}>
@@ -364,17 +382,28 @@ function MessageBlock({
 /** attachments sit under the text like the original cards did */
 function MessageImages({ images }: { images: ImageRef[] }) {
 	if (images.length === 0) return null
-	const height = images.length === 1 ? 200 : 120
+	// a long strip of attachments would push the card off screen
+	const shown = images.slice(0, 4)
+	const extra = images.length - shown.length
+	const height = shown.length === 1 ? 200 : 120
 	return (
 		<View style={styles.images}>
-			{images.map(image => (
-				<Image
-					key={image.url}
-					source={{ uri: image.url }}
-					style={[styles.image, { height }]}
-					resizeMode="contain"
-					alt=""
-				/>
+			{shown.map((image, index) => (
+				<View key={image.url} style={styles.imageFrame}>
+					<Image
+						source={{ uri: image.url }}
+						style={[styles.image, { height }]}
+						resizeMode="contain"
+						alt=""
+					/>
+					{extra > 0 && index === shown.length - 1 && (
+						<View style={styles.imageMore}>
+							<Text variant="body-sm/semibold" style={styles.imageMoreText}>
+								{`+${extra}`}
+							</Text>
+						</View>
+					)}
+				</View>
 			))}
 		</View>
 	)
