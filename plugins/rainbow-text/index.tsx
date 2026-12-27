@@ -11,7 +11,6 @@ type Cleanup = (...fns: Array<() => unknown>) => void
 type AnyFunction = (...args: any[]) => any
 
 let storageCache: Partial<Settings> | undefined
-let report: ((msg: string) => void) | undefined
 
 function currentSettings(): Settings {
 	return mergeSettings(storageCache)
@@ -30,12 +29,11 @@ function hslToHex(h: number, s: number, l: number): string {
 }
 
 function rainbowColor(offset: number, index: number): string {
-	// spread chars across hue wheel and shift by offset
 	const hue = (offset * 18 + index * 28) % 360
 	return hslToHex(hue < 0 ? hue + 360 : hue, 90, 65)
 }
 
-function RainbowChunk(props: { text: string }) {
+function RainbowText(props: { text: string }) {
 	const [tick, setTick] = useState(0)
 	const speed = currentSettings().speed
 
@@ -53,27 +51,24 @@ function RainbowChunk(props: { text: string }) {
 		RNText,
 		null,
 		...chars.map((ch, i) =>
-			createElement(RNText, { key: i, style: { color: rainbowColor(tick, i) } }, ch),
+			createElement(
+				RNText,
+				{ key: i, style: { color: rainbowColor(tick, i) } },
+				ch,
+			),
 		),
 	)
 }
 
-let loggedRender = false
 function wrapTextNode(node: any, output: AnyFunction, state: any, original: AnyFunction) {
 	const result = original(node, output, state)
 	try {
 		if (!currentSettings().enabled) return result
 		const content = node?.content
 		if (typeof content !== 'string' || !content) return result
-		// skip whitespace-only chunks to save work
 		if (!/\S/.test(content)) return result
-		if (!loggedRender) {
-			loggedRender = true
-		console.error('[rainbow-text] rendering rainbow chunk: ' + content.slice(0, 30))
-		}
-		return createElement(RNText, { style: { color: '#ff2d55' } }, content)
-	} catch (e) {
-		console.error('[rainbow-text] render error: ' + String(e))
+		return createElement(RainbowText, { text: content })
+	} catch {
 		return result
 	}
 }
@@ -87,7 +82,6 @@ export default plugin<{ jsonStorage: Settings }>({
 	start({ cleanup, jsonStorage: storage, plugin }) {
 		const onError = (error: unknown, ctx: string) =>
 			plugin.reportError(`[rainbow-text] ${ctx}: ${getErrorStack(error)}`)
-		report = (msg: string) => plugin.reportError(msg)
 
 		storageCache = storage.cache as Partial<Settings> | undefined
 		cleanup(
@@ -97,36 +91,37 @@ export default plugin<{ jsonStorage: Settings }>({
 		)
 		cleanup(() => {
 			storageCache = undefined
-			report = undefined
 		})
 
 		let patchedAny = false
 
-		let loggedPatched = false
+		const patchRule = (rules: any, ruleName: string, source: string) => {
+			const rule = rules?.[ruleName]
+			if (!rule || typeof rule.react !== 'function') return
+			if ((rule.react as any).__rainbowWrapped) return
+			const original = rule.react.bind(rule)
+			const wrapped = (node: any, output: AnyFunction, state: any) =>
+				wrapTextNode(node, output, state, original)
+			;(wrapped as any).__rainbowWrapped = true
+			rule.react = wrapped
+			patchedAny = true
+			cleanup(() => {
+				try {
+					if (rule.react === wrapped) rule.react = original
+				} catch (e) {
+					onError(e, `restore ${ruleName}`)
+				}
+			})
+		}
+
 		const patchRules = (rules: any, source: string) => {
 			if (!rules || typeof rules !== 'object') return
-			for (const ruleName of ['text', 'heading', 'subtext']) {
-				const rule = rules[ruleName]
-				if (!rule || typeof rule.react !== 'function') continue
-				if ((rule.react as any).__rainbowWrapped) continue
-				const original = rule.react.bind(rule)
-				const wrapped = (node: any, output: AnyFunction, state: any) =>
-					wrapTextNode(node, output, state, original)
-				;(wrapped as any).__rainbowWrapped = true
-				rule.react = wrapped
-				patchedAny = true
-				if (!loggedPatched) {
-					loggedPatched = true
-					console.error(`[rainbow-text] patched ${ruleName} from ${source}`)
-					onError(new Error(`patched ${ruleName} from ${source}`), 'debug')
+			for (const name of Object.keys(rules)) {
+				try {
+					patchRule(rules, name, source)
+				} catch (e) {
+					onError(e, `patch ${name}`)
 				}
-				cleanup(() => {
-					try {
-						if (rule.react === wrapped) rule.react = original
-					} catch (e) {
-						onError(e, `restore ${ruleName}`)
-					}
-				})
 			}
 		}
 
@@ -135,8 +130,26 @@ export default plugin<{ jsonStorage: Settings }>({
 				patchRules(mod?.defaultRules, 'defaultRules')
 				patchRules(mod?.default?.defaultRules, 'default.defaultRules')
 				patchRules(mod?.rules, 'rules')
-				// some builds export the rules object directly
+				patchRules(mod?.RULES, 'RULES')
 				if (mod?.text?.react) patchRules(mod, 'direct')
+
+				if (typeof mod?.reactParserFor === 'function' && !(mod.reactParserFor as any).__rainbowWrapped) {
+					const original = mod.reactParserFor.bind(mod)
+					const wrapped = (rules: any, ...rest: any[]) => {
+						patchRules(rules, 'reactParserFor')
+						return original(rules, ...rest)
+					}
+					;(wrapped as any).__rainbowWrapped = true
+					mod.reactParserFor = wrapped
+					patchedAny = true
+					cleanup(() => {
+						try {
+							if (mod.reactParserFor === wrapped) mod.reactParserFor = original
+						} catch (e) {
+							onError(e, 'restore reactParserFor')
+						}
+					})
+				}
 			} catch (e) {
 				onError(e, 'patch parser rules')
 			}
@@ -144,11 +157,10 @@ export default plugin<{ jsonStorage: Settings }>({
 
 		cleanup(getModules(withProps('reactParserFor'), handle, { max: 10 }))
 		cleanup(getModules(withProps('defaultRules'), handle, { max: 10 }))
+		cleanup(getModules(withProps('parse', 'defaultRules'), handle, { max: 10 }))
 
 		const timer = setTimeout(() => {
-			if (!patchedAny) {
-				plugin.reportError('[rainbow-text] markdown parser rules not found')
-			}
+			if (!patchedAny) plugin.reportError('[rainbow-text] markdown parser rules not found')
 		}, 8000)
 		cleanup(() => clearTimeout(timer))
 	},

@@ -1,28 +1,8 @@
-import { lookupModules } from '@valenced/modules/finders'
+import { getModules } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
 import { writeFileSync } from '@valenced/modules/native/fs'
 
-const RULE_NAMES = [
-	'text',
-	'strong',
-	'em',
-	'codeBlock',
-	'inlineCode',
-	'url',
-	'br',
-	'paragraph',
-	'mask',
-	'link',
-	'mention',
-	'channelLink',
-	'emoji',
-	'subtext',
-	'heading',
-	'list',
-	'blockquote',
-	'newline',
-	'escape',
-]
+type Cleanup = (...fns: Array<() => unknown>) => void
 
 function brief(value: unknown, depth = 0): unknown {
 	try {
@@ -30,9 +10,7 @@ function brief(value: unknown, depth = 0): unknown {
 		if (typeof value === 'function') return `fn: ${String(value).slice(0, 260)}`
 		if (typeof value !== 'object') return String(value).slice(0, 200)
 		if (depth > 3) return '[deep]'
-		if (Array.isArray(value)) {
-			return value.slice(0, 4).map((entry) => brief(entry, depth + 1))
-		}
+		if (Array.isArray(value)) return value.slice(0, 4).map(v => brief(v, depth + 1))
 		const record = value as Record<string, unknown>
 		if (record.$$typeof) {
 			return {
@@ -42,90 +20,88 @@ function brief(value: unknown, depth = 0): unknown {
 			}
 		}
 		const out: Record<string, unknown> = {}
-		for (const key of Object.keys(record).slice(0, 25)) {
-			out[key] = brief(record[key], depth + 1)
-		}
+		for (const key of Object.keys(record).slice(0, 25)) out[key] = brief(record[key], depth + 1)
 		return out
 	} catch (e) {
 		return `error: ${String(e)}`
 	}
 }
 
-function collect(filter: any, label: string, out: Record<string, unknown>) {
-	const mods: Array<Record<string, unknown>> = []
-	let i = 0
-	for (const found of lookupModules(filter)) {
-		mods.push({ label: `${label}${i++}`, exports: found[0] as unknown as Record<string, unknown> })
-	}
-	out[`${label}Count`] = mods.length
-	return mods
-}
-
 export default plugin({
-	start() {
-		const out: Record<string, unknown> = {}
-
-		const candidates = [
-			...collect(withProps('reactParserFor'), 'reactParserFor', out),
-			...collect(withProps('defaultRules'), 'defaultRules', out),
-			...collect(withProps('parse', 'defaultRules'), 'parseDefaultRules', out),
-			...collect(withProps('parseToAST'), 'parseToAST', out),
-			...collect(withProps('RULES'), 'RULES', out),
-			...collect(withProps('MarkdownParser'), 'MarkdownParser', out),
-		]
-
+	start({ cleanup }) {
+		const out: Record<string, unknown> = { startedAt: Date.now() }
 		const seen = new Set<unknown>()
-		const uniq = candidates.filter((c) => {
-			if (seen.has(c.exports)) return false
-			seen.add(c.exports)
-			return true
-		})
+		let count = 0
 
-		for (const entry of uniq) {
-			const exports = entry.exports as Record<string, unknown>
-			const details: Record<string, unknown> = { keys: Object.keys(exports).slice(0, 40) }
+		const add = (label: string, mod: any) => {
+			if (!mod || seen.has(mod)) return
+			seen.add(mod)
+			const i = count++
+			const details: Record<string, unknown> = {
+				label,
+				keys: typeof mod === 'object' ? Object.keys(mod).slice(0, 50) : typeof mod,
+			}
 			for (const fnName of ['reactParserFor', 'parse', 'parseToAST', 'parseAutoModerationSystemMessageToAST']) {
-				if (typeof exports[fnName] === 'function') {
-					try { details[`${fnName}Src`] = String(exports[fnName]).slice(0, 500) } catch {}
+				if (typeof mod[fnName] === 'function') {
+					try { details[`${fnName}Src`] = String(mod[fnName]).slice(0, 500) } catch {}
 				}
 			}
-			const rules = (exports.defaultRules ?? exports.RULES ?? exports.rules) as Record<string, unknown> | undefined
+			const rules = (mod.defaultRules ?? mod.RULES ?? mod.rules) as Record<string, unknown> | undefined
 			if (rules && typeof rules === 'object') {
 				details.ruleNames = Object.keys(rules)
 				const picked: Record<string, unknown> = {}
-				for (const name of RULE_NAMES) {
+				for (const name of ['text', 'strong', 'em', 'link', 'url', 'newline', 'paragraph', 'heading', 'subtext', 'inlineCode', 'codeBlock', 'emoji', 'mention', 'channelMention']) {
 					const rule = rules[name] as Record<string, unknown> | undefined
-					if (!rule) continue
-					picked[name] = brief(rule)
+					if (rule) picked[name] = brief(rule)
 				}
 				details.pickedRules = picked
 			}
-			out[String(entry.label)] = details
+			if (typeof mod.reactParserFor === 'function') {
+				const rules = (mod.defaultRules ?? mod.RULES ?? mod.rules) as unknown
+				if (rules && typeof rules === 'object') {
+					try {
+						const parser = (mod.reactParserFor as any)(rules)
+						details.trial = brief(parser('hello *world* **bold** `code` https://x.y'))
+					} catch (e) {
+						details.trial = `error: ${String(e)}`
+					}
+				}
+			}
+			out[`mod${i}`] = details
 		}
 
-		// try live parse on any promising module
-		for (const entry of uniq) {
-			const exports = entry.exports as Record<string, unknown>
-			if (typeof exports.reactParserFor !== 'function') continue
-			const rules = (exports.defaultRules ?? exports.RULES) as unknown
-			if (!rules || typeof rules !== 'object') continue
+		const watch = (filter: any, label: string) => {
 			try {
-				const parser = (exports.reactParserFor as (r: unknown) => (c: string) => unknown)(rules)
-				out[`trial:${entry.label}`] = brief(parser('hello *world* **bold** `code` https://x.y'))
+				cleanup(getModules(filter, (mod: any) => add(label, mod), { max: 20 }))
 			} catch (e) {
-				out[`trial:${entry.label}`] = `error: ${String(e)}`
+				out[`${label}Error`] = String(e)
 			}
 		}
 
-		const json = JSON.stringify(out, null, 1)
-		try {
-			writeFileSync('/sdcard/Download/vl-probe2.json', json)
-			console.error(`VLPROBE2 wrote ${json.length} bytes`)
-		} catch (e) {
-			console.error(`VLPROBE2 write failed: ${String(e)}`)
+		watch(withProps('reactParserFor'), 'reactParserFor')
+		watch(withProps('defaultRules'), 'defaultRules')
+		watch(withProps('parse', 'defaultRules'), 'parseDefaultRules')
+		watch(withProps('parseToAST'), 'parseToAST')
+		watch(withProps('RULES'), 'RULES')
+		watch(withProps('renderMessageContent'), 'renderMessageContent')
+		watch(withProps('renderAST'), 'renderAST')
+
+		const dump = () => {
+			out.finishedAt = Date.now()
+			out.count = count
+			const json = JSON.stringify(out, null, 1)
+			try {
+				writeFileSync('/sdcard/Download/vl-probe2.json', json)
+				console.error(`VLPROBE2 wrote ${json.length} bytes`)
+			} catch (e) {
+				console.error(`VLPROBE2 write failed: ${String(e)}`)
+			}
+			for (let i = 0; i < json.length; i += 3000) console.error(`VLPROBE2 ${json.slice(i, i + 3000)}`)
 		}
-		for (let i = 0; i < json.length; i += 3000) {
-			console.error(`VLPROBE2 ${json.slice(i, i + 3000)}`)
-		}
+
+		const t1 = setTimeout(dump, 4000)
+		const t2 = setTimeout(dump, 10000)
+		cleanup(() => clearTimeout(t1))
+		cleanup(() => clearTimeout(t2))
 	},
 })
