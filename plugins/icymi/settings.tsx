@@ -1,8 +1,9 @@
 import Page from '@valenced/components/Page'
+import { ToastActionCreators } from '@valenced/discord/actions'
 import { Design } from '@valenced/discord/design'
 import { useCallback, useEffect, useState } from 'react'
 import { ScrollView } from 'react-native'
-import { collectMissed, tryJumpToChannel } from './data'
+import { collectMissed, jumpToChannel } from './data'
 import { mergeSettings } from './shared'
 import type { PluginSettingsComponent } from '@valenced/plugins/types'
 import type { ComponentProps } from 'react'
@@ -81,7 +82,11 @@ export default function SettingsComponent({
 								label={`#${item.channelName}`}
 								subLabel={`${item.guildName}${item.mentions > 0 ? ` · ${item.mentions} mention${item.mentions === 1 ? '' : 's'}` : item.unread ? ' · unread' : ''}`}
 								onPress={() => {
-									tryJumpToChannel(item.guildId, item.channelId)
+									if (!jumpToChannel(item.guildId, item.channelId))
+										ToastActionCreators.open('ICYMI_JUMP_FAILED', {
+											text: 'Could not open that channel.',
+											variant: 'critical',
+										})
 								}}
 							/>
 						))

@@ -1,4 +1,6 @@
 import { Stores } from '@valenced/discord/flux'
+import { lookupModule } from '@valenced/modules/finders'
+import { withProps } from '@valenced/modules/finders/filters'
 import type { Settings } from './shared'
 
 export interface MissedMessage {
@@ -180,24 +182,20 @@ export function collectMissed(opts: Settings): MissedItem[] {
 	return items
 }
 
-let selectChannelFn: ((...args: any[]) => void) | undefined
+type TransitionModule = {
+	transitionToGuild: (guildId: string, channelId?: string) => void
+}
 
-export function tryJumpToChannel(guildId: string, channelId: string): boolean {
+/** same entry point discord uses for its own jump links (youbar-plus pattern) */
+export function jumpToChannel(guildId: string, channelId: string): boolean {
 	try {
-		if (typeof selectChannelFn !== 'function') return false
-		// discord has used both signatures across versions
-		try {
-			selectChannelFn(guildId, channelId)
-			return true
-		} catch {
-			selectChannelFn({ guildId, channelId })
-			return true
-		}
+		const mod = lookupModule(
+			withProps<TransitionModule>('transitionToGuild'),
+		)[0]
+		if (!mod) return false
+		mod.transitionToGuild(guildId, channelId)
+		return true
 	} catch {
 		return false
 	}
-}
-
-export function setSelectChannel(fn: any) {
-	selectChannelFn = typeof fn === 'function' ? fn : undefined
 }

@@ -1,24 +1,45 @@
 import { getAssetIdByName } from '@valenced/assets'
 import Page from '@valenced/components/Page'
+import {
+	ActionSheetActionCreators,
+	ToastActionCreators,
+} from '@valenced/discord/actions'
 import { Tokens } from '@valenced/discord/common/tokens'
 import { Design } from '@valenced/discord/design'
 import { RootNavigationRef } from '@valenced/discord/modules/main_tabs_v2'
 import { Clipboard } from '@valenced/externals/react-native-clipboard'
 import { useCallback, useEffect, useState } from 'react'
-import { Image, ScrollView, StyleSheet, View } from 'react-native'
-import { collectMissed, formatAge, tryJumpToChannel } from './data'
+import {
+	Image,
+	RefreshControl,
+	ScrollView,
+	StyleSheet,
+	View,
+} from 'react-native'
+import { collectMissed, formatAge, jumpToChannel } from './data'
 import { currentSettings } from './shared'
 import type { MissedItem } from './data'
 
-const { Button, Card, IconButton, Text } = Design
+const { ActionSheet, BottomSheetTitleHeader, Button, Card, IconButton, Text } =
+	Design
 
-const RetryIcon = getAssetIdByName('RetryIcon')
-const FiltersIcon = getAssetIdByName('FiltersHorizontalIcon')
+/** resolved on render: an import-time lookup can take the whole plugin down (see 1.1.1) */
+function iconId(...names: string[]) {
+	for (const name of names) {
+		const id = getAssetIdByName(name)
+		if (id != null) return id
+	}
+	return undefined
+}
 
 const styles = StyleSheet.create({
 	root: { padding: 16, gap: 12 },
-	header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-	spacer: { flex: 1 },
+	header: {
+		flexDirection: 'row',
+		alignItems: 'center',
+		justifyContent: 'flex-end',
+		gap: 8,
+	},
 	hint: { opacity: 0.6, marginTop: 8 },
 	card: { gap: 10 },
 	row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -34,7 +55,47 @@ const styles = StyleSheet.create({
 		alignItems: 'center',
 		justifyContent: 'center',
 	},
+	sheet: { paddingHorizontal: 16, paddingBottom: 16, gap: 8 },
 })
+
+/** same path valenced's own "plugin settings" button takes (route = manifest id) */
+function openFilters() {
+	const navigation = RootNavigationRef.getRootNavigationRef()
+	if (navigation == null) return
+	const go = () => navigation.navigate('hakuxyz.icymi')
+	if (navigation.isReady()) go()
+	else
+		navigation.addListener('ready', function self() {
+			go()
+			navigation.removeListener('ready', self)
+		})
+}
+
+function openInfo() {
+	ActionSheetActionCreators.openLazy(
+		Promise.resolve({ default: IcymiInfoSheet }),
+		'IcymiInfoSheet',
+		{},
+	)
+}
+
+function IcymiInfoSheet() {
+	// tokens are read when the sheet renders, never at module load
+	const colors = Tokens.default.colors
+	return (
+		<ActionSheet>
+			<BottomSheetTitleHeader title="ICYMI" />
+			<View style={styles.sheet}>
+				<Text variant="body-md/normal">
+					{`A recap of what you missed: mentions and unread channels, read straight from this device.`}
+				</Text>
+				<Text variant="body-sm/normal" style={{ color: colors.TEXT_MUTED }}>
+					Nothing is sent anywhere and no server sees this.
+				</Text>
+			</View>
+		</ActionSheet>
+	)
+}
 
 /** The feed is a mount-time snapshot; reopening the screen picks up new state. */
 export default function FeedScreen() {
@@ -56,30 +117,32 @@ export default function FeedScreen() {
 		refresh()
 	}, [refresh])
 
+	const infoIcon = iconId('InfoIcon', 'HelpIcon', 'InfoCircleIcon')
+	const filterIcon = iconId('FiltersHorizontalIcon')
+
 	return (
-		<ScrollView>
+		<ScrollView
+			refreshControl={<RefreshControl refreshing={false} onRefresh={refresh} />}
+		>
 			<Page>
 				<View style={styles.root}>
 					<View style={styles.header}>
-						<View style={styles.spacer} />
-						{FiltersIcon !== undefined && (
+						{infoIcon !== undefined && (
 							<IconButton
-								accessibilityLabel="Filter servers"
+								accessibilityLabel="About ICYMI"
 								size="sm"
 								variant="tertiary"
-								icon={FiltersIcon}
-								onPress={() =>
-									RootNavigationRef.getRootNavigationRef()?.navigate('settings')
-								}
+								icon={infoIcon}
+								onPress={openInfo}
 							/>
 						)}
-						{RetryIcon !== undefined && (
+						{filterIcon !== undefined && (
 							<IconButton
-								accessibilityLabel="Refresh"
+								accessibilityLabel="Filters"
 								size="sm"
 								variant="tertiary"
-								icon={RetryIcon}
-								onPress={refresh}
+								icon={filterIcon}
+								onPress={openFilters}
 							/>
 						)}
 					</View>
@@ -120,19 +183,10 @@ function FeedCard({ item }: { item: MissedItem }) {
 					<Text variant="body-md/semibold" numberOfLines={1}>
 						{item.guildName}
 					</Text>
-					<Text
-						variant="body-sm/normal"
-						style={{ color: colors.TEXT_MUTED }}
-						numberOfLines={1}
-					>
-						#{item.channelName}
-					</Text>
 				</View>
-				{message && (
-					<Text variant="body-sm/normal" style={{ color: colors.TEXT_MUTED }}>
-						{formatAge(message.ageMs)}
-					</Text>
-				)}
+				<Text variant="body-sm/normal" style={{ color: colors.TEXT_MUTED }}>
+					{message ? formatAge(message.ageMs) : `#${item.channelName}`}
+				</Text>
 			</View>
 
 			{message ? (
@@ -167,9 +221,15 @@ function FeedCard({ item }: { item: MissedItem }) {
 			<View style={styles.actions}>
 				<Button
 					text="Jump"
-					variant="primary"
+					variant="secondary"
 					style={styles.action}
-					onPress={() => tryJumpToChannel(item.guildId, item.channelId)}
+					onPress={() => {
+						if (!jumpToChannel(item.guildId, item.channelId))
+							ToastActionCreators.open('ICYMI_JUMP_FAILED', {
+								text: 'Could not open that channel.',
+								variant: 'critical',
+							})
+					}}
 				/>
 				<Button
 					text="Copy link"
