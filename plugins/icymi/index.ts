@@ -46,27 +46,36 @@ export default plugin<{ jsonStorage: Settings }>({
 			),
 		)
 
-		patchYouBar(cleanup, message => plugin.reportError(`[icymi] ${message}`))
+		// optional hooks must not take the whole plugin down with them
+		try {
+			patchYouBar(cleanup, message => plugin.reportError(`[icymi] ${message}`))
+		} catch (e) {
+			onError(e, 'you bar shortcut')
+		}
 
 		// feed screen, opened by the you bar bolt
 		cleanup(
 			onSettingsModulesLoaded(() => {
-				cleanup(
-					registerSettingsItems({
-						icymiFeed: {
-							parent: null,
-							type: 'route',
-							useTitle: () => 'ICYMI',
-							unsearchable: true,
-							screen: {
-								route: IcymiRoute,
-								getComponent: () => FeedScreen,
+				try {
+					cleanup(
+						registerSettingsItems({
+							icymiFeed: {
+								parent: null,
+								type: 'route',
+								useTitle: () => 'ICYMI',
+								unsearchable: true,
+								screen: {
+									route: IcymiRoute,
+									getComponent: () => FeedScreen,
+								},
 							},
-						},
-					}),
-					refreshSettings,
-				)
-				refreshSettings()
+						}),
+						refreshSettings,
+					)
+					refreshSettings()
+				} catch (e) {
+					onError(e, 'feed screen registration')
+				}
 			}),
 		)
 	},

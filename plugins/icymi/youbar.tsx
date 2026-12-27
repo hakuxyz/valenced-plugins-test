@@ -70,6 +70,8 @@ export function patchYouBar(
 				cleanup(
 					instead(module.default, 'type', function (args, original) {
 						const notification = Reflect.apply(original, this, args)
+						// a bare result has no container to hang a button on, wrap nothing
+						if (notification == null) return notification
 						const icon = boltAssetId()
 						if (icon === undefined) return notification
 						const variant = args[0]?.hasNameplate

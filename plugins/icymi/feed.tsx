@@ -23,8 +23,6 @@ const styles = StyleSheet.create({
 	card: { gap: 10 },
 	row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
 	meta: { flex: 1 },
-	muted: { color: Tokens.default.colors.TEXT_MUTED },
-	highlight: { color: Tokens.default.colors.TEXT_BRAND },
 	message: { marginTop: -4 },
 	actions: { flexDirection: 'row', gap: 8 },
 	action: { flex: 1 },
@@ -33,7 +31,6 @@ const styles = StyleSheet.create({
 		width: 40,
 		height: 40,
 		borderRadius: 20,
-		backgroundColor: Tokens.default.colors.BACKGROUND_FLOATING,
 		alignItems: 'center',
 		justifyContent: 'center',
 	},
@@ -113,6 +110,8 @@ export default function FeedScreen() {
 
 function FeedCard({ item }: { item: MissedItem }) {
 	const message = item.lastMessage
+	// read tokens here instead of at module load: a cold start must not throw
+	const colors = Tokens.default.colors
 	return (
 		<Card style={styles.card}>
 			<View style={styles.row}>
@@ -121,12 +120,16 @@ function FeedCard({ item }: { item: MissedItem }) {
 					<Text variant="body-md/semibold" numberOfLines={1}>
 						{item.guildName}
 					</Text>
-					<Text variant="body-sm/normal" style={styles.muted} numberOfLines={1}>
+					<Text
+						variant="body-sm/normal"
+						style={{ color: colors.TEXT_MUTED }}
+						numberOfLines={1}
+					>
 						#{item.channelName}
 					</Text>
 				</View>
 				{message && (
-					<Text variant="body-sm/normal" style={styles.muted}>
+					<Text variant="body-sm/normal" style={{ color: colors.TEXT_MUTED }}>
 						{formatAge(message.ageMs)}
 					</Text>
 				)}
@@ -134,8 +137,11 @@ function FeedCard({ item }: { item: MissedItem }) {
 
 			{message ? (
 				<>
-					<Text variant="body-sm/normal" style={styles.muted}>
-						<Text variant="body-sm/semibold" style={styles.highlight}>
+					<Text variant="body-sm/normal" style={{ color: colors.TEXT_MUTED }}>
+						<Text
+							variant="body-sm/semibold"
+							style={{ color: colors.TEXT_BRAND }}
+						>
 							{message.author}
 						</Text>
 						{item.mentions > 0
@@ -151,7 +157,7 @@ function FeedCard({ item }: { item: MissedItem }) {
 					</Text>
 				</>
 			) : (
-				<Text variant="body-sm/normal" style={styles.muted}>
+				<Text variant="body-sm/normal" style={{ color: colors.TEXT_MUTED }}>
 					{item.mentions > 0
 						? `${item.mentions} mention${item.mentions === 1 ? '' : 's'}`
 						: 'unread'}
@@ -186,7 +192,12 @@ function GuildAvatar({ item }: { item: MissedItem }) {
 			<Image source={{ uri: item.guildIcon }} style={styles.avatar} alt="" />
 		)
 	return (
-		<View style={styles.avatarFallback}>
+		<View
+			style={[
+				styles.avatarFallback,
+				{ backgroundColor: Tokens.default.colors.BACKGROUND_FLOATING },
+			]}
+		>
 			<Text variant="body-md/semibold">
 				{item.guildName.slice(0, 1).toUpperCase()}
 			</Text>
