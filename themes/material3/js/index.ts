@@ -1,5 +1,5 @@
 import { materialIcons } from './icons'
-import { roundedIcons } from './rounded'
+import { outlineIcons } from './outline'
 import { patchShapes } from './shapes'
 import { materialYouDark, materialYouLight } from './theme'
 
@@ -55,10 +55,10 @@ export default plugin({
 			description: 'Filled Material Symbols icons by Google',
 			icons: materialIcons,
 		})
-		themes.registerIconPack('material3', 'rounded', {
-			name: 'Material Symbols Rounded',
-			description: 'Rounded Material Symbols icons by Google',
-			icons: roundedIcons,
+		themes.registerIconPack('material3', 'outline', {
+			name: 'Material Symbols Outline',
+			description: 'Outlined Material Symbols icons by Google',
+			icons: outlineIcons,
 		})
 	},
 
