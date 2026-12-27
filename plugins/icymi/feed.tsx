@@ -8,7 +8,7 @@ import { Tokens } from '@valenced/discord/common/tokens'
 import { Design } from '@valenced/discord/design'
 import { RootNavigationRef } from '@valenced/discord/modules/main_tabs_v2'
 import { Clipboard } from '@valenced/externals/react-native-clipboard'
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import {
 	Image,
 	RefreshControl,
@@ -19,7 +19,7 @@ import {
 import { collectMissed, formatAge, jumpToChannel } from './data'
 import { ServersRoute } from './routes'
 import { currentSettings } from './shared'
-import type { MissedItem } from './data'
+import type { ImageRef, MissedItem, MissedMessage } from './data'
 
 const { ActionSheet, BottomSheetTitleHeader, Button, Card, IconButton, Text } =
 	Design
@@ -46,6 +46,9 @@ const styles = StyleSheet.create({
 	row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
 	meta: { flex: 1 },
 	message: { marginTop: -4 },
+	divider: { height: 1, backgroundColor: 'rgba(128,128,128,0.25)' },
+	images: { flexDirection: 'row', gap: 6 },
+	image: { flex: 1, borderRadius: 8, backgroundColor: 'rgba(0,0,0,0.25)' },
 	actions: { flexDirection: 'row', gap: 8 },
 	action: { flex: 1 },
 	avatar: { width: 40, height: 40, borderRadius: 20 },
@@ -173,9 +176,28 @@ export default function FeedScreen() {
 }
 
 function FeedCard({ item }: { item: MissedItem }) {
-	const message = item.lastMessage
 	// read tokens here instead of at module load: a cold start must not throw
 	const colors = Tokens.default.colors
+	// mentions ship with their own messages, so the card shows where it happened
+	const blocks: { message: MissedMessage; tail: string }[] = item
+		.mentionMessages?.length
+		? item.mentionMessages.map(message => ({
+				message,
+				tail: ' mentioned you:',
+			}))
+		: item.lastMessage
+			? [
+					{
+						message: item.lastMessage,
+						tail:
+							item.mentions > 0
+								? ' sent a message you were mentioned in:'
+								: item.lastMessage.reactions >= 3
+									? ' sent a popular message:'
+									: ' sent the latest message:',
+					},
+				]
+			: []
 	return (
 		<Card style={styles.card}>
 			<View style={styles.row}>
@@ -184,41 +206,41 @@ function FeedCard({ item }: { item: MissedItem }) {
 					<Text variant="body-md/semibold" numberOfLines={1}>
 						{item.guildName}
 					</Text>
+					<Text
+						variant="body-sm/normal"
+						numberOfLines={1}
+						style={{ color: colors.TEXT_MUTED }}
+					>
+						{`#${item.channelName}`}
+					</Text>
 				</View>
-				<Text variant="body-sm/normal" style={{ color: colors.TEXT_MUTED }}>
-					{message ? formatAge(message.ageMs) : `#${item.channelName}`}
-				</Text>
+				{blocks[0] && (
+					<Text variant="body-sm/normal" style={{ color: colors.TEXT_MUTED }}>
+						{formatAge(blocks[0].message.ageMs)}
+					</Text>
+				)}
 			</View>
 
-			{message ? (
-				<>
-					<Text variant="body-sm/normal" style={{ color: colors.TEXT_MUTED }}>
-						<Text
-							variant="body-sm/semibold"
-							style={{ color: colors.TEXT_BRAND }}
-						>
-							{message.author}
-						</Text>
-						{item.mentions > 0
-							? ' sent a message you were mentioned in:'
-							: message.reactions >= 3
-								? ' sent a popular message:'
-								: ' sent the latest message:'}
-					</Text>
-					<Text
-						variant="body-md/normal"
-						style={styles.message}
-						numberOfLines={4}
-					>
-						{message.content}
-					</Text>
-				</>
-			) : (
+			{blocks.length === 0 ? (
 				<Text variant="body-sm/normal" style={{ color: colors.TEXT_MUTED }}>
 					{item.mentions > 0
 						? `${item.mentions} mention${item.mentions === 1 ? '' : 's'}`
 						: 'unread'}
 				</Text>
+			) : (
+				<>
+					{blocks.map((block, index) => (
+						<Fragment key={`${block.message.ageMs}:${index}`}>
+							{index > 0 && <View style={styles.divider} />}
+							<MessageBlock message={block.message} tail={block.tail} />
+						</Fragment>
+					))}
+					{item.mentions > blocks.length && (
+						<Text variant="body-sm/normal" style={{ color: colors.TEXT_MUTED }}>
+							{`Showing ${blocks.length} of ${item.mentions} mentions in this channel.`}
+						</Text>
+					)}
+				</>
 			)}
 
 			<View style={styles.actions}>
@@ -246,6 +268,51 @@ function FeedCard({ item }: { item: MissedItem }) {
 				/>
 			</View>
 		</Card>
+	)
+}
+
+function MessageBlock({
+	message,
+	tail,
+}: {
+	message: MissedMessage
+	tail: string
+}) {
+	const colors = Tokens.default.colors
+	return (
+		<>
+			<Text variant="body-sm/normal" style={{ color: colors.TEXT_MUTED }}>
+				<Text variant="body-sm/semibold" style={{ color: colors.TEXT_BRAND }}>
+					{message.author}
+				</Text>
+				{tail}
+			</Text>
+			{message.content !== '' && (
+				<Text variant="body-md/normal" style={styles.message} numberOfLines={4}>
+					{message.content}
+				</Text>
+			)}
+			<MessageImages images={message.images} />
+		</>
+	)
+}
+
+/** attachments sit under the text like the original cards did */
+function MessageImages({ images }: { images: ImageRef[] }) {
+	if (images.length === 0) return null
+	const height = images.length === 1 ? 200 : 120
+	return (
+		<View style={styles.images}>
+			{images.map(image => (
+				<Image
+					key={image.url}
+					source={{ uri: image.url }}
+					style={[styles.image, { height }]}
+					resizeMode="contain"
+					alt=""
+				/>
+			))}
+		</View>
 	)
 }
 

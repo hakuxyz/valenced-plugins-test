@@ -4,12 +4,19 @@ import { withProps } from '@valenced/modules/finders/filters'
 import { isChannelShown, isServerShown, levelOf } from './shared'
 import type { Level, Settings } from './shared'
 
+export interface ImageRef {
+	url: string
+	width?: number
+	height?: number
+}
+
 export interface MissedMessage {
 	author: string
 	content: string
 	ageMs: number
 	/** total reaction count, drives the "popular" headline */
 	reactions: number
+	images: ImageRef[]
 }
 
 export interface MissedItem {
@@ -22,6 +29,8 @@ export interface MissedItem {
 	level: Level
 	/** only filled when discord already has the channel's messages cached */
 	lastMessage?: MissedMessage
+	/** cached messages that mention you, newest first, max 5 */
+	mentionMessages?: MissedMessage[]
 	guildIcon?: string
 }
 
@@ -116,31 +125,112 @@ function hasUnread(channelId: string): boolean {
 	}
 }
 
-/** last cached message of a channel, undefined when discord has none in memory */
-function lastMessage(channelId: string): MissedMessage | undefined {
+/** cached messages of a channel, oldest first */
+function channelMessages(channelId: string): any[] {
 	try {
 		const record = store('MessageStore')?.getMessages?.(channelId)
 		const list =
 			record?.toArray?.() ?? (Array.isArray(record) ? record : undefined)
-		const msg = list?.[list.length - 1]
+		return Array.isArray(list) ? list : []
+	} catch {
+		return []
+	}
+}
+
+/** image attachments and embed images of a message, max 3 */
+function collectImages(msg: any): ImageRef[] {
+	const out: ImageRef[] = []
+	const add = (source: any) => {
+		const url = String(source?.url ?? source ?? '')
+		if (!/^https?:\/\//.test(url)) return
+		if (out.some(image => image.url === url)) return
+		out.push({
+			url,
+			width: Number(source?.width) || undefined,
+			height: Number(source?.height) || undefined,
+		})
+	}
+	try {
+		const raw = msg?.attachments
+		const attachments = Array.isArray(raw) ? raw : (raw?.toArray?.() ?? [])
+		for (const attachment of attachments) {
+			const type = String(attachment?.content_type ?? '')
+			const url = String(attachment?.url ?? '')
+			const isImage =
+				type.startsWith('image/') ||
+				/\.(png|jpe?g|gif|webp|avif)(\?|$)/i.test(url)
+			if (isImage) add(attachment)
+		}
+	} catch {
+		// no attachments we understand
+	}
+	try {
+		const raw = msg?.embeds
+		const embeds = Array.isArray(raw) ? raw : (raw?.toArray?.() ?? [])
+		for (const embed of embeds) if (embed?.image?.url) add(embed.image)
+	} catch {
+		// no embeds we understand
+	}
+	return out.slice(0, 3)
+}
+
+function countReactions(msg: any): number {
+	if (!Array.isArray(msg?.reactions)) return 0
+	return msg.reactions.reduce(
+		(sum: number, reaction: any) => sum + (Number(reaction?.count) || 0),
+		0,
+	)
+}
+
+function toMissedMessage(msg: any): MissedMessage | undefined {
+	try {
 		const content = String(msg?.content ?? '')
-		if (!content) return
-		const reactions = Array.isArray(msg?.reactions)
-			? msg.reactions.reduce(
-					(sum: number, r: any) => sum + (Number(r?.count) || 0),
-					0,
-				)
-			: 0
+		const images = collectImages(msg)
+		// an image only message still deserves a card
+		if (!content && images.length === 0) return
 		return {
 			author: String(
 				msg?.author?.globalName ?? msg?.author?.username ?? 'Someone',
 			),
 			content,
 			ageMs: Math.max(0, Date.now() - Number(msg?.timestamp ?? Date.now())),
-			reactions,
+			reactions: countReactions(msg),
+			images,
 		}
 	} catch {
 		return
+	}
+}
+
+/** last cached message of a channel, undefined when discord has none in memory */
+function lastMessage(channelId: string): MissedMessage | undefined {
+	const list = channelMessages(channelId)
+	return list.length ? toMissedMessage(list[list.length - 1]) : undefined
+}
+
+/** cached messages that mention the current user, newest first, max 5 */
+function collectMentions(channelId: string): MissedMessage[] {
+	try {
+		const me = String(store('UserStore')?.getCurrentUser?.()?.id ?? '')
+		if (!me) return []
+		const list = channelMessages(channelId)
+		const out: MissedMessage[] = []
+		// mentions are recent, only walk the tail of the cache
+		const start = Math.max(0, list.length - 200)
+		for (let i = list.length - 1; i >= start && out.length < 5; i--) {
+			const raw = list[i]?.mentions
+			const mentions = Array.isArray(raw) ? raw : (raw?.toArray?.() ?? [])
+			const hit = mentions.some(
+				(user: any) =>
+					String(typeof user === 'object' && user ? user.id : user) === me,
+			)
+			if (!hit) continue
+			const parsed = toMissedMessage(list[i])
+			if (parsed) out.push(parsed)
+		}
+		return out
+	} catch {
+		return []
 	}
 }
 
@@ -241,6 +331,7 @@ export function collectMissed(opts: Settings): MissedItem[] {
 				unread,
 				level,
 				lastMessage: message,
+				mentionMessages: mentions > 0 ? collectMentions(channelId) : undefined,
 				guildIcon: guildIcon(guildId),
 			})
 		}

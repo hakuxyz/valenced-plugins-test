@@ -52,7 +52,7 @@ type Notifications = {
 	type(props: { hasNameplate?: boolean }): React.ReactNode
 }
 
-/** Prepends an ICYMI bolt button to the you bar, following the YouBarNotificationsButton wrap. */
+/** Appends an ICYMI bolt button to the you bar, following the YouBarNotificationsButton wrap. */
 export function patchYouBar(
 	cleanup: PluginCleanupApi,
 	reportError: (message: string) => void,
@@ -75,21 +75,29 @@ export function patchYouBar(
 						const variant = args[0]?.hasNameplate
 							? 'secondary-overlay'
 							: 'tertiary'
+						// discord hands us <Container><Button/></Container>; reuse that
+						// container so spacing matches the neighbouring you bar buttons
+						const element = notification as React.ReactElement
+						const Container = element.type as any
+						const originalProps = (element.props as any)?.children?.props ?? {}
+						if (typeof Container !== 'function') return notification
 						return (
 							<>
-								<IconButton
-									size="sm"
-									variant={variant}
-									icon={icon}
-									accessibilityLabel="ICYMI"
-									onPress={() =>
-										RootNavigationRef.getRootNavigationRef()?.navigate(
-											'settings',
-											{ screen: FeedRoute },
-										)
-									}
-								/>
 								{notification}
+								<Container key="icymi-bolt">
+									<IconButton
+										size={originalProps.size ?? 'sm'}
+										variant={originalProps.variant ?? variant}
+										icon={icon}
+										accessibilityLabel="ICYMI"
+										onPress={() =>
+											RootNavigationRef.getRootNavigationRef()?.navigate(
+												'settings',
+												{ screen: FeedRoute },
+											)
+										}
+									/>
+								</Container>
 							</>
 						)
 					}),
