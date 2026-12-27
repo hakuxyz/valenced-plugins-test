@@ -3,7 +3,7 @@ import { Design } from '@valenced/discord/design'
 import { useCallback, useEffect, useState } from 'react'
 import { ScrollView } from 'react-native'
 import { collectMissed, tryJumpToChannel } from './data'
-import { DefaultSettings, mergeSettings } from './shared'
+import { mergeSettings } from './shared'
 import type { PluginSettingsComponent } from '@valenced/plugins/types'
 import type { ComponentProps } from 'react'
 import type { MissedItem } from './data'
@@ -22,10 +22,7 @@ export default function SettingsComponent({
 
 	const refresh = useCallback(() => {
 		try {
-			const next = collectMissed({
-				showUnreads: settings.showUnreads,
-				mentionsOnly: settings.showMentionsOnly,
-			})
+			const next = collectMissed(settings)
 			setItems(next)
 			setStatus(
 				next.length ? `${next.length} channels` : 'Nothing missed right now',

@@ -1,4 +1,11 @@
 import { Stores } from '@valenced/discord/flux'
+import type { Settings } from './shared'
+
+export interface MissedMessage {
+	author: string
+	content: string
+	ageMs: number
+}
 
 export interface MissedItem {
 	guildId: string
@@ -7,6 +14,9 @@ export interface MissedItem {
 	channelName: string
 	mentions: number
 	unread: boolean
+	/** only filled when discord already has the channel's messages cached */
+	lastMessage?: MissedMessage
+	guildIcon?: string
 }
 
 function store(name: string): any {
@@ -90,10 +100,49 @@ function hasUnread(channelId: string): boolean {
 	}
 }
 
-export function collectMissed(opts: {
-	showUnreads: boolean
-	mentionsOnly: boolean
-}): MissedItem[] {
+/** last cached message of a channel, undefined when discord has none in memory */
+function lastMessage(channelId: string): MissedMessage | undefined {
+	try {
+		const record = store('MessageStore')?.getMessages?.(channelId)
+		const list =
+			record?.toArray?.() ?? (Array.isArray(record) ? record : undefined)
+		const msg = list?.[list.length - 1]
+		const content = String(msg?.content ?? '')
+		if (!content) return
+		return {
+			author: String(
+				msg?.author?.globalName ?? msg?.author?.username ?? 'Someone',
+			),
+			content,
+			ageMs: Math.max(0, Date.now() - Number(msg?.timestamp ?? Date.now())),
+		}
+	} catch {
+		return
+	}
+}
+
+function guildIcon(guildId: string): string | undefined {
+	try {
+		// documented discord cdn shape, no module lookup needed
+		const hash = store('GuildStore')?.getGuild?.(guildId)?.icon
+		if (typeof hash !== 'string' || !hash) return
+		const ext = hash.startsWith('a_') ? 'gif' : 'png'
+		return `https://cdn.discordapp.com/icons/${guildId}/${hash}.${ext}?size=128`
+	} catch {
+		return
+	}
+}
+
+export function formatAge(ms: number): string {
+	const minutes = Math.floor(ms / 60_000)
+	if (minutes < 1) return 'now'
+	if (minutes < 60) return `${minutes}m`
+	const hours = Math.floor(minutes / 60)
+	if (hours < 24) return `${hours}h`
+	return `${Math.floor(hours / 24)}d`
+}
+
+export function collectMissed(opts: Settings): MissedItem[] {
 	const items: MissedItem[] = []
 	for (const guild of getGuilds()) {
 		const guildId = String(guild?.id ?? '')
@@ -107,7 +156,7 @@ export function collectMissed(opts: {
 			const mentions = mentionCount(channelId)
 			const unread = hasUnread(channelId)
 			if (mentions <= 0 && !unread) continue
-			if (opts.mentionsOnly && mentions <= 0) continue
+			if (opts.showMentionsOnly && mentions <= 0) continue
 			if (!opts.showUnreads && mentions <= 0) continue
 			items.push({
 				guildId,
@@ -116,6 +165,8 @@ export function collectMissed(opts: {
 				channelName: String(channel?.name ?? 'unknown-channel'),
 				mentions,
 				unread,
+				lastMessage: lastMessage(channelId),
+				guildIcon: guildIcon(guildId),
 			})
 		}
 	}
