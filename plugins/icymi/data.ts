@@ -211,26 +211,77 @@ function lastMessage(channelId: string): MissedMessage | undefined {
 /** cached messages that mention the current user, newest first, max 5 */
 function collectMentions(channelId: string): MissedMessage[] {
 	try {
-		const me = String(store('UserStore')?.getCurrentUser?.()?.id ?? '')
+		const me = currentUser()
 		if (!me) return []
-		const list = channelMessages(channelId)
-		const out: MissedMessage[] = []
-		// mentions are recent, only walk the tail of the cache
-		const start = Math.max(0, list.length - 200)
-		for (let i = list.length - 1; i >= start && out.length < 5; i--) {
-			const raw = list[i]?.mentions
-			const mentions = Array.isArray(raw) ? raw : (raw?.toArray?.() ?? [])
-			const hit = mentions.some(
-				(user: any) =>
-					String(typeof user === 'object' && user ? user.id : user) === me,
-			)
-			if (!hit) continue
-			const parsed = toMissedMessage(list[i])
-			if (parsed) out.push(parsed)
-		}
-		return out
+		return parseMentionMessages(channelMessages(channelId), me)
 	} catch {
 		return []
+	}
+}
+
+function currentUser(): string {
+	return String(store('UserStore')?.getCurrentUser?.()?.id ?? '')
+}
+
+/** newest first, max 5; list must be oldest first */
+function parseMentionMessages(list: any[], me: string): MissedMessage[] {
+	const out: MissedMessage[] = []
+	// mentions are recent, only walk the tail of the cache
+	const start = Math.max(0, list.length - 200)
+	for (let i = list.length - 1; i >= start && out.length < 5; i--) {
+		const raw = list[i]?.mentions
+		const mentions = Array.isArray(raw) ? raw : (raw?.toArray?.() ?? [])
+		const hit = mentions.some(
+			(user: any) =>
+				String(typeof user === 'object' && user ? user.id : user) === me,
+		)
+		if (!hit) continue
+		const parsed = toMissedMessage(list[i])
+		if (parsed) out.push(parsed)
+	}
+	return out
+}
+
+/**
+ * Reads a channel straight from discord's rest api. the flux cache only holds
+ * channels the user actually opened, and the feed is mostly unopened ones.
+ * the token stays in memory and goes to discord only, never to a log.
+ */
+async function fetchChannelMessages(
+	channelId: string,
+	limit: number,
+): Promise<any[]> {
+	const token = String(store('AuthenticationStore')?.getToken?.() ?? '')
+	if (!token) return []
+	const response = await fetch(
+		`https://discord.com/api/v9/channels/${channelId}/messages?limit=${limit}`,
+		{ headers: { Authorization: token } },
+	)
+	if (!response.ok) return []
+	const data = await response.json()
+	return Array.isArray(data) ? data : []
+}
+
+/** fills a card's text and images from the api, undefined when nothing new */
+export async function hydrateItem(
+	item: MissedItem,
+): Promise<MissedItem | undefined> {
+	try {
+		const raw = await fetchChannelMessages(item.channelId, 30)
+		if (raw.length === 0) return
+		// the api answers newest first, the cache is oldest first
+		const list = raw.slice().reverse()
+		const last = toMissedMessage(list[list.length - 1])
+		const me = currentUser()
+		const mentions = me ? parseMentionMessages(list, me) : []
+		if (!last && mentions.length === 0) return
+		return {
+			...item,
+			lastMessage: last ?? item.lastMessage,
+			mentionMessages: mentions.length > 0 ? mentions : item.mentionMessages,
+		}
+	} catch {
+		return
 	}
 }
 

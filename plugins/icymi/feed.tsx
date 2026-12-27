@@ -8,7 +8,7 @@ import { Tokens } from '@valenced/discord/common/tokens'
 import { Design } from '@valenced/discord/design'
 import { RootNavigationRef } from '@valenced/discord/modules/main_tabs_v2'
 import { Clipboard } from '@valenced/externals/react-native-clipboard'
-import { Fragment, useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import {
 	Image,
 	RefreshControl,
@@ -16,7 +16,7 @@ import {
 	StyleSheet,
 	View,
 } from 'react-native'
-import { collectMissed, formatAge, jumpToChannel } from './data'
+import { collectMissed, formatAge, hydrateItem, jumpToChannel } from './data'
 import { ServersRoute } from './routes'
 import { currentSettings } from './shared'
 import type { ImageRef, MissedItem, MissedMessage } from './data'
@@ -107,10 +107,33 @@ export default function FeedScreen() {
 	const [items, setItems] = useState<MissedItem[]>([])
 	const [failed, setFailed] = useState(false)
 
+	// bumped on every refresh and on unmount, so stale workers stop updating
+	const runRef = useRef(0)
+
 	const refresh = useCallback(() => {
+		const run = ++runRef.current
 		try {
-			setItems(collectMissed(settings))
+			const found = collectMissed(settings)
+			setItems(found)
 			setFailed(false)
+			// the flux cache is empty for channels the user never opened, so the
+			// text and images arrive right after the list itself
+			const queue = found.filter(
+				item =>
+					!item.lastMessage || (item.mentions > 0 && !item.mentionMessages),
+			)
+			let next = 0
+			const worker = async () => {
+				while (run === runRef.current && next < queue.length) {
+					const item = queue[next++]
+					const fresh = await hydrateItem(item)
+					if (run !== runRef.current || !fresh) continue
+					setItems(prev =>
+						prev.map(p => (p.channelId === fresh.channelId ? fresh : p)),
+					)
+				}
+			}
+			void Promise.all([worker(), worker(), worker(), worker()])
 		} catch {
 			setItems([])
 			setFailed(true)
@@ -119,6 +142,9 @@ export default function FeedScreen() {
 
 	useEffect(() => {
 		refresh()
+		return () => {
+			runRef.current++
+		}
 	}, [refresh])
 
 	const infoIcon = iconId('InfoIcon', 'HelpIcon', 'InfoCircleIcon')
