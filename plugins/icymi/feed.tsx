@@ -106,7 +106,13 @@ export default function FeedScreen() {
 	const settings = currentSettings()
 	const [items, setItems] = useState<MissedItem[]>([])
 	const [failed, setFailed] = useState(false)
-	const [notice, setNotice] = useState<string | null>(null)
+	// read counter, doubles as proof of which build is actually running
+	const [progress, setProgress] = useState<{
+		done: number
+		total: number
+		filled: number
+		error?: string
+	} | null>(null)
 
 	// bumped on every refresh and on unmount, so stale workers stop updating
 	const runRef = useRef(0)
@@ -117,20 +123,26 @@ export default function FeedScreen() {
 			const found = collectMissed(settings)
 			setItems(found)
 			setFailed(false)
-			setNotice(null)
 			// the flux cache is empty for channels the user never opened, so the
 			// text and images arrive right after the list itself
 			const queue = found.filter(
 				item =>
 					!item.lastMessage || (item.mentions > 0 && !item.mentionMessages),
 			)
+			setProgress({ done: 0, total: queue.length, filled: 0 })
 			let next = 0
 			const worker = async () => {
 				while (run === runRef.current && next < queue.length) {
 					const item = queue[next++]
 					try {
 						const fresh = await hydrateItem(item)
-						if (run !== runRef.current || !fresh) continue
+						if (run !== runRef.current) continue
+						setProgress(p =>
+							p
+								? { ...p, done: p.done + 1, filled: p.filled + (fresh ? 1 : 0) }
+								: p,
+						)
+						if (!fresh) continue
 						setItems(prev =>
 							prev.map(p => (p.channelId === fresh.channelId ? fresh : p)),
 						)
@@ -138,7 +150,9 @@ export default function FeedScreen() {
 						// one line beats a silent feed of bare mention counts
 						const message = String((error as Error)?.message ?? error)
 						if (run === runRef.current)
-							setNotice(prev => prev ?? `messages unavailable (${message})`)
+							setProgress(p =>
+								p ? { ...p, done: p.done + 1, error: p.error ?? message } : p,
+							)
 					}
 				}
 			}
@@ -186,11 +200,16 @@ export default function FeedScreen() {
 						)}
 					</View>
 
-					{notice && (
-						<Text variant="body-sm/normal" style={styles.hint}>
-							{notice}
-						</Text>
-					)}
+					{progress !== null &&
+						(progress.done < progress.total ||
+							progress.filled < progress.total ||
+							progress.error !== undefined) && (
+							<Text variant="body-sm/normal" style={styles.hint}>
+								{`read ${progress.done} of ${progress.total} channels · ${progress.filled} with text${
+									progress.error ? ` · ${progress.error}` : ''
+								}`}
+							</Text>
+						)}
 
 					{failed ? (
 						<Text variant="body-md/normal" style={styles.hint}>
