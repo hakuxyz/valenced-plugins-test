@@ -222,9 +222,9 @@ export default function FeedScreen() {
 						)}
 					</View>
 
+					{/* the counter is a dev aid, it stays out of the way once the feed settles */}
 					{progress !== null &&
 						(progress.done < progress.total ||
-							progress.filled < progress.total ||
 							progress.error !== undefined) && (
 							<Text variant="body-sm/normal" style={styles.hint}>
 								{`read ${progress.done} of ${progress.total} channels · ${progress.filled} with text${
