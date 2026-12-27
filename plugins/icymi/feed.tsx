@@ -207,11 +207,13 @@ class ProbeBoundary extends Component<
 	{ children?: ReactNode },
 	{ error?: unknown }
 > {
+	// react leaves state null until the first error arrives
+	state: { error?: unknown } = {}
 	static getDerivedStateFromError(error: unknown) {
 		return { error }
 	}
 	render() {
-		if (this.state.error !== undefined)
+		if (this.state?.error !== undefined)
 			return (
 				<Text variant="body-sm/normal" style={{ color: '#ff8080' }}>
 					{`render failed: ${String(this.state.error)}`}
