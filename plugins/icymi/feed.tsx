@@ -7,8 +7,17 @@ import {
 import { Tokens } from '@valenced/discord/common/tokens'
 import { Design } from '@valenced/discord/design'
 import { RootNavigationRef } from '@valenced/discord/modules/main_tabs_v2'
+import { getModuleWithImportedPath } from '@valenced/discord/utils/modules/finders'
 import { Clipboard } from '@valenced/externals/react-native-clipboard'
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import {
+	Component,
+	createElement,
+	Fragment,
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+} from 'react'
 import {
 	Image,
 	RefreshControl,
@@ -26,6 +35,7 @@ import {
 import { emojiUrl, renderMarkdown } from './markdown'
 import { ServersRoute } from './routes'
 import { currentSettings } from './shared'
+import type { ReactNode } from 'react'
 import type { ImageRef, MissedItem, MissedMessage, Reaction } from './data'
 
 const { ActionSheet, BottomSheetTitleHeader, Button, Card, IconButton, Text } =
@@ -132,9 +142,83 @@ function IcymiInfoSheet() {
 				<Text variant="body-sm/normal" style={{ color: colors.TEXT_MUTED }}>
 					Nothing is sent anywhere and no server sees this.
 				</Text>
+				<EmojiProbe />
 			</View>
 		</ActionSheet>
 	)
+}
+
+/** temporary: dumps discord's emoji component source and a test render */
+function EmojiProbe() {
+	const [info, setInfo] = useState('looking up Emoji.tsx')
+	const [Emoji, setEmoji] = useState<any>(null)
+	useEffect(() => {
+		let alive = true
+		let off: (() => void) | undefined
+		try {
+			off = getModuleWithImportedPath<any>(
+				'modules/emojis/native/Emoji.tsx',
+				module => {
+					if (!alive) return
+					const fn = module?.default ?? module?.Emoji
+					setEmoji(() => fn)
+					setInfo(
+						fn
+							? `type=${typeof fn} keys=${Object.keys(fn).join(',')} src=${String(fn).slice(0, 1200)}`
+							: `module keys=${Object.keys(module ?? {}).join(',')}`,
+					)
+					off?.()
+				},
+			)
+		} catch (error) {
+			setInfo(`lookup failed: ${String(error)}`)
+		}
+		return () => {
+			alive = false
+			off?.()
+		}
+	}, [])
+	return (
+		<>
+			<Text variant="body-sm/normal" style={{ color: '#ff8080' }}>
+				{info}
+			</Text>
+			{Emoji != null && (
+				<ProbeBoundary>
+					{createElement(Emoji, {
+						emojiName: '😀',
+						emojiId: null,
+						animate: true,
+						size: 16,
+					})}
+					{createElement(Emoji, {
+						emojiName: 'Pepega',
+						emojiId: '4177198342993937',
+						animate: false,
+						size: 16,
+					})}
+				</ProbeBoundary>
+			)}
+		</>
+	)
+}
+
+class ProbeBoundary extends Component<
+	{ children?: ReactNode },
+	{ error?: unknown }
+> {
+	static getDerivedStateFromError(error: unknown) {
+		return { error }
+	}
+	render() {
+		if (this.state.error !== undefined)
+			return (
+				<Text variant="body-sm/normal" style={{ color: '#ff8080' }}>
+					{`render failed: ${String(this.state.error)}`}
+				</Text>
+			)
+		return this.props.children ?? null
+	}
 }
 
 /** The feed is a mount-time snapshot; reopening the screen picks up new state. */

@@ -4,7 +4,7 @@
 	"name": "ICYMI",
 	"description": "See missed mentions and unread channels in one place.",
 	"author": "hakuxyz <288539929670189058> (https://github.com/hakuxyz \"GitHub\")",
-	"version": "1.5.0",
+	"version": "1.5.1",
 	"icon": "InboxIcon",
 	"dependencies": {
 		"valenced.api": {
