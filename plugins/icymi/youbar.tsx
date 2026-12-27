@@ -3,13 +3,11 @@ import { Design } from '@valenced/discord/design'
 import { RootNavigationRef } from '@valenced/discord/modules/main_tabs_v2'
 import { getModuleWithImportedPath } from '@valenced/discord/utils/modules/finders'
 import { instead } from '@valenced/patcher'
+import { FeedRoute } from './routes'
 import type { PluginCleanupApi } from '@valenced/plugins/types'
 import type * as React from 'react'
 
 const { IconButton } = Design
-
-/** Route of the feed screen registered in index.ts. */
-export const IcymiRoute = 'ICYMI'
 
 // exact names first, then any asset that looks like a bolt
 const BOLT_ASSET_NAMES = [
@@ -87,7 +85,7 @@ export function patchYouBar(
 									onPress={() =>
 										RootNavigationRef.getRootNavigationRef()?.navigate(
 											'settings',
-											{ screen: IcymiRoute },
+											{ screen: FeedRoute },
 										)
 									}
 								/>

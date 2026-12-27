@@ -17,6 +17,7 @@ import {
 	View,
 } from 'react-native'
 import { collectMissed, formatAge, jumpToChannel } from './data'
+import { ServersRoute } from './routes'
 import { currentSettings } from './shared'
 import type { MissedItem } from './data'
 
@@ -58,11 +59,11 @@ const styles = StyleSheet.create({
 	sheet: { paddingHorizontal: 16, paddingBottom: 16, gap: 8 },
 })
 
-/** same path valenced's own "plugin settings" button takes (route = manifest id) */
+/** same path valenced's own navigation takes: the route lives in this stack */
 function openFilters() {
 	const navigation = RootNavigationRef.getRootNavigationRef()
 	if (navigation == null) return
-	const go = () => navigation.navigate('hakuxyz.icymi')
+	const go = () => navigation.navigate('settings', { screen: ServersRoute })
 	if (navigation.isReady()) go()
 	else
 		navigation.addListener('ready', function self() {
@@ -200,7 +201,9 @@ function FeedCard({ item }: { item: MissedItem }) {
 						</Text>
 						{item.mentions > 0
 							? ' sent a message you were mentioned in:'
-							: ' sent the latest message:'}
+							: message.reactions >= 3
+								? ' sent a popular message:'
+								: ' sent the latest message:'}
 					</Text>
 					<Text
 						variant="body-md/normal"

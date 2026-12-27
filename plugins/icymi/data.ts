@@ -1,12 +1,15 @@
 import { Stores } from '@valenced/discord/flux'
 import { lookupModule } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
-import type { Settings } from './shared'
+import { isChannelShown, isServerShown, levelOf } from './shared'
+import type { Level, Settings } from './shared'
 
 export interface MissedMessage {
 	author: string
 	content: string
 	ageMs: number
+	/** total reaction count, drives the "popular" headline */
+	reactions: number
 }
 
 export interface MissedItem {
@@ -16,9 +19,20 @@ export interface MissedItem {
 	channelName: string
 	mentions: number
 	unread: boolean
+	level: Level
 	/** only filled when discord already has the channel's messages cached */
 	lastMessage?: MissedMessage
 	guildIcon?: string
+}
+
+export interface GuildEntry {
+	id: string
+	name: string
+}
+
+export interface ChannelEntry {
+	id: string
+	name: string
 }
 
 function store(name: string): any {
@@ -111,12 +125,19 @@ function lastMessage(channelId: string): MissedMessage | undefined {
 		const msg = list?.[list.length - 1]
 		const content = String(msg?.content ?? '')
 		if (!content) return
+		const reactions = Array.isArray(msg?.reactions)
+			? msg.reactions.reduce(
+					(sum: number, r: any) => sum + (Number(r?.count) || 0),
+					0,
+				)
+			: 0
 		return {
 			author: String(
 				msg?.author?.globalName ?? msg?.author?.username ?? 'Someone',
 			),
 			content,
 			ageMs: Math.max(0, Date.now() - Number(msg?.timestamp ?? Date.now())),
+			reactions,
 		}
 	} catch {
 		return
@@ -144,22 +165,73 @@ export function formatAge(ms: number): string {
 	return `${Math.floor(hours / 24)}d`
 }
 
+/** display name of a server, for the preferences header */
+export function getGuildName(guildId: string): string {
+	try {
+		return String(
+			store('GuildStore')?.getGuild?.(guildId)?.name ?? 'Unknown server',
+		)
+	} catch {
+		return 'Unknown server'
+	}
+}
+
+/** all servers, sorted by name, for the filters list */
+export function listGuilds(): GuildEntry[] {
+	return getGuilds()
+		.map(g => ({
+			id: String(g?.id ?? ''),
+			name: String(g?.name ?? 'Unknown server'),
+		}))
+		.filter(g => g.id)
+		.sort((a, b) => a.name.localeCompare(b.name))
+}
+
+// text, announcement and forum channels carry messages worth prefacing
+const TEXT_CHANNEL_TYPES = new Set([0, 5, 15])
+
+/** text channels of a server, for the channel preferences list */
+export function listChannels(guildId: string): ChannelEntry[] {
+	return getChannels(guildId)
+		.filter(c => c && TEXT_CHANNEL_TYPES.has(Number(c.type)))
+		.map(c => ({
+			id: String(c?.id ?? ''),
+			name: String(c?.name ?? 'unknown-channel'),
+		}))
+		.filter(c => c.id)
+		.sort((a, b) => a.name.localeCompare(b.name))
+}
+
+const DAY = 86_400_000
+
+const rankOf = (level: Level) =>
+	level === 'more' ? 2 : level === 'less' ? 0 : 1
+
 export function collectMissed(opts: Settings): MissedItem[] {
 	const items: MissedItem[] = []
 	for (const guild of getGuilds()) {
 		const guildId = String(guild?.id ?? '')
 		if (!guildId) continue
+		if (!isServerShown(opts, guildId)) continue
 		const guildName = String(guild?.name ?? 'Unknown server')
 		for (const channel of getChannels(guildId)) {
 			const channelId = String(channel?.id ?? '')
 			if (!channelId) continue
 			// skip categories
 			if (channel?.type === 4) continue
+			if (!isChannelShown(opts, channelId)) continue
+			const level = levelOf(opts, guildId, channelId)
 			const mentions = mentionCount(channelId)
 			const unread = hasUnread(channelId)
-			if (mentions <= 0 && !unread) continue
+			// 'less' keeps mentions only, quiet channels only surface at 'more'
+			if (level === 'less' && mentions <= 0) continue
 			if (opts.showMentionsOnly && mentions <= 0) continue
 			if (!opts.showUnreads && mentions <= 0) continue
+			const visible = mentions > 0 || unread
+			if (!visible && level !== 'more') continue
+			const message = lastMessage(channelId)
+			// a 'more' channel needs something recent to show
+			if (!visible && (!message || message.ageMs >= DAY)) continue
 			items.push({
 				guildId,
 				guildName,
@@ -167,16 +239,18 @@ export function collectMissed(opts: Settings): MissedItem[] {
 				channelName: String(channel?.name ?? 'unknown-channel'),
 				mentions,
 				unread,
-				lastMessage: lastMessage(channelId),
+				level,
+				lastMessage: message,
 				guildIcon: guildIcon(guildId),
 			})
 		}
 	}
-	// mentions first, then unread
+	// mentions first, then unread, then the level the user asked for
 	items.sort(
 		(a, b) =>
 			b.mentions - a.mentions ||
 			Number(b.unread) - Number(a.unread) ||
+			rankOf(b.level) - rankOf(a.level) ||
 			a.guildName.localeCompare(b.guildName),
 	)
 	return items

@@ -5,9 +5,12 @@ import {
 } from '@valenced/discord/modules/settings'
 import { getErrorStack } from '@valenced/utils/error'
 import FeedScreen from './feed'
+import { FeedRoute, ServerRoute, ServersRoute } from './routes'
+import ServerScreen from './server'
+import ServersScreen from './servers'
 import SettingsComponent from './settings'
-import { DefaultSettings, setSettingsCache } from './shared'
-import { IcymiRoute, patchYouBar } from './youbar'
+import { DefaultSettings, setSettingsCache, setSettingsWriter } from './shared'
+import { patchYouBar } from './youbar'
 import type { Settings } from './shared'
 
 export default plugin<{ jsonStorage: Settings }>({
@@ -21,9 +24,12 @@ export default plugin<{ jsonStorage: Settings }>({
 			plugin.reportError(`[icymi] ${ctx}: ${getErrorStack(error)}`)
 
 		setSettingsCache(storage.cache)
+		// sheets and route screens write through here, storage stays in one place
+		setSettingsWriter(patch => storage.set(patch))
 		cleanup(
 			storage.subscribe(() => setSettingsCache(storage.cache)),
 			() => setSettingsCache(undefined),
+			() => setSettingsWriter(undefined),
 		)
 
 		// optional hooks must not take the whole plugin down with them
@@ -33,7 +39,7 @@ export default plugin<{ jsonStorage: Settings }>({
 			onError(e, 'you bar shortcut')
 		}
 
-		// feed screen, opened by the you bar bolt
+		// feed, filters and per server preferences, opened by the you bar bolt
 		cleanup(
 			onSettingsModulesLoaded(() => {
 				try {
@@ -45,8 +51,28 @@ export default plugin<{ jsonStorage: Settings }>({
 								useTitle: () => 'ICYMI',
 								unsearchable: true,
 								screen: {
-									route: IcymiRoute,
+									route: FeedRoute,
 									getComponent: () => FeedScreen,
+								},
+							},
+							icymiServers: {
+								parent: null,
+								type: 'route',
+								useTitle: () => 'Filters',
+								unsearchable: true,
+								screen: {
+									route: ServersRoute,
+									getComponent: () => ServersScreen,
+								},
+							},
+							icymiServer: {
+								parent: null,
+								type: 'route',
+								useTitle: () => 'Server Preferences',
+								unsearchable: true,
+								screen: {
+									route: ServerRoute,
+									getComponent: () => ServerScreen,
 								},
 							},
 						}),
