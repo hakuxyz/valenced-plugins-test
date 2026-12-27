@@ -10,13 +10,25 @@ export interface ImageRef {
 	height?: number
 }
 
+export interface Reaction {
+	emoji: string
+	/** custom emoji id, null for unicode emoji */
+	id: string | null
+	animated: boolean
+	count: number
+}
+
 export interface MissedMessage {
 	author: string
 	content: string
 	ageMs: number
-	/** total reaction count, drives the "popular" headline */
-	reactions: number
+	reactions: Reaction[]
 	images: ImageRef[]
+}
+
+/** total reaction count, drives the "popular" headline */
+export function reactionTotal(reactions: Reaction[]): number {
+	return reactions.reduce((sum, reaction) => sum + reaction.count, 0)
 }
 
 export interface MissedItem {
@@ -174,12 +186,24 @@ function collectImages(msg: any): ImageRef[] {
 	return out.slice(0, 3)
 }
 
-function countReactions(msg: any): number {
-	if (!Array.isArray(msg?.reactions)) return 0
-	return msg.reactions.reduce(
-		(sum: number, reaction: any) => sum + (Number(reaction?.count) || 0),
-		0,
-	)
+function parseReactions(msg: any): Reaction[] {
+	// the flux cache carries a list record, the rest api a plain array
+	const raw = msg?.reactions
+	const list: any[] = Array.isArray(raw) ? raw : (raw?.toArray?.() ?? [])
+	const out: Reaction[] = []
+	for (const reaction of list) {
+		const emoji = reaction?.emoji
+		const name = String(emoji?.name ?? '')
+		const count = Number(reaction?.count) || 0
+		if (name === '' || count <= 0) continue
+		out.push({
+			emoji: name,
+			id: emoji?.id != null ? String(emoji.id) : null,
+			animated: Boolean(emoji?.animated),
+			count,
+		})
+	}
+	return out
 }
 
 function toMissedMessage(msg: any): MissedMessage | undefined {
@@ -201,7 +225,7 @@ function toMissedMessage(msg: any): MissedMessage | undefined {
 				0,
 				Date.now() - (Number.isFinite(stamp) ? stamp : Date.now()),
 			),
-			reactions: countReactions(msg),
+			reactions: parseReactions(msg),
 			images,
 		}
 	} catch {

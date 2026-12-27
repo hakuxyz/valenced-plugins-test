@@ -78,7 +78,10 @@ function formatStamp(seconds: string, relative?: string): string {
 	})
 }
 
-function emojiUrl(animated: string | undefined, id: string): string {
+export function emojiUrl(
+	animated: string | boolean | undefined,
+	id: string,
+): string {
 	return `https://cdn.discordapp.com/emojis/${id}.${animated ? 'gif' : 'png'}?size=48`
 }
 

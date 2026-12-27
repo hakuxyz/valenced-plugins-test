@@ -16,11 +16,17 @@ import {
 	StyleSheet,
 	View,
 } from 'react-native'
-import { collectMissed, formatAge, hydrateItem, jumpToChannel } from './data'
-import { renderMarkdown } from './markdown'
+import {
+	collectMissed,
+	formatAge,
+	hydrateItem,
+	jumpToChannel,
+	reactionTotal,
+} from './data'
+import { emojiUrl, renderMarkdown } from './markdown'
 import { ServersRoute } from './routes'
 import { currentSettings } from './shared'
-import type { ImageRef, MissedItem, MissedMessage } from './data'
+import type { ImageRef, MissedItem, MissedMessage, Reaction } from './data'
 
 const { ActionSheet, BottomSheetTitleHeader, Button, Card, IconButton, Text } =
 	Design
@@ -68,6 +74,17 @@ const styles = StyleSheet.create({
 		paddingVertical: 2,
 	},
 	imageMoreText: { color: '#ffffff' },
+	reactions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+	reaction: {
+		flexDirection: 'row',
+		alignItems: 'center',
+		gap: 4,
+		backgroundColor: 'rgba(128,128,128,0.16)',
+		borderRadius: 12,
+		paddingHorizontal: 8,
+		paddingVertical: 4,
+	},
+	reactionEmoji: { width: 18, height: 18 },
 	actions: { flexDirection: 'row', gap: 8 },
 	action: { flex: 1 },
 	avatar: { width: 40, height: 40, borderRadius: 20 },
@@ -192,7 +209,7 @@ export default function FeedScreen() {
 		}
 	}, [refresh])
 
-	const infoIcon = iconId('InfoIcon', 'HelpIcon', 'InfoCircleIcon')
+	const infoIcon = iconId('CircleInformationIcon', 'InfoIcon', 'HelpIcon')
 	const filterIcon = iconId('FiltersHorizontalIcon')
 
 	return (
@@ -274,7 +291,7 @@ function FeedCard({ item }: { item: MissedItem }) {
 						tail:
 							item.mentions > 0
 								? ' sent a message you were mentioned in:'
-								: item.lastMessage.reactions >= 3
+								: reactionTotal(item.lastMessage.reactions) >= 3
 									? ' sent a popular message:'
 									: ' sent the latest message:',
 					},
@@ -375,7 +392,31 @@ function MessageBlock({
 				</Text>
 			)}
 			<MessageImages images={message.images} />
+			<Reactions reactions={message.reactions} />
 		</>
+	)
+}
+
+/** emoji pills with counts, the way the original cards showed them */
+function Reactions({ reactions }: { reactions: Reaction[] }) {
+	if (reactions.length === 0) return null
+	return (
+		<View style={styles.reactions}>
+			{reactions.slice(0, 6).map(reaction => (
+				<View key={reaction.id ?? reaction.emoji} style={styles.reaction}>
+					{reaction.id != null ? (
+						<Image
+							source={{ uri: emojiUrl(reaction.animated, reaction.id) }}
+							style={styles.reactionEmoji}
+							alt=""
+						/>
+					) : (
+						<Text variant="body-sm/normal">{reaction.emoji}</Text>
+					)}
+					<Text variant="body-sm/semibold">{reaction.count}</Text>
+				</View>
+			))}
+		</View>
 	)
 }
 
